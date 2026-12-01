@@ -31,7 +31,7 @@ permissions:
 jobs:
   typecheck:
     name: ${{ matrix.app }}
-    runs-on: ubuntu-latest # not mobile's Mac mini: it runs one job at a time, and tsc needs no Mac
+    runs-on: [self-hosted, Linux, X64] # not mobile's Mac mini: it runs one job at a time, and tsc needs no Mac
     timeout-minutes: 10
     strategy:
       fail-fast: false
