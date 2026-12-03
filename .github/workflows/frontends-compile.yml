@@ -73,12 +73,12 @@ jobs:
           token: ${{ steps.token.outputs.value }}
           path: app
           persist-credentials: false # the token only fetches the code; npm ci and tsc never see it
+      # No `cache: npm`: the self-hosted VMs keep ~/.npm between jobs, so GitHub's cache only added a download
+      # (6-10 minutes from the VMs on 2026-12-03, past this job's limit)
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
           node-version-file: ${{ matrix.node-file }}
-          cache: npm
-          cache-dependency-path: app/package-lock.json
       - run: npm ci
         working-directory: app
       - run: npm run contracts -- "$SERVICE" --from "$CONTRACT"
