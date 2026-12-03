@@ -6,28 +6,30 @@ name: Frontends still compile
 #   on:
 #     pull_request:
 #       paths: [openapi.yaml, .github/workflows/frontends-compile.yml]
+#   permissions: { contents: read, id-token: write }
 #   jobs:
 #     frontends:
 #       uses: arcanist-cloud/.github/.github/workflows/frontends-compile.yml@main
 #       with: { service: chat, contract: openapi.yaml }
-#       secrets: { FRONTENDS_READ_TOKEN: "${{ secrets.FRONTENDS_READ_TOKEN }}" }
+#
+# The token that checks out the two apps lives once, in AWS SSM (/ci/frontends-read-token, read-only on
+# arcanist-fullstack and arcanist-mobile), read with the AWS role the builds already use (infra
+# iam_github-actions-ecr.tf; a new backend needs only its line in that role's trust list). Renew it there:
+#   aws ssm put-parameter --name /ci/frontends-read-token --type SecureString --overwrite --value file://<file>
 on:
   workflow_call:
     inputs:
       service:
-        description: The name `npm run contracts` knows it by (api, chat or solana-crypto-service)
+        description: The name `npm run contracts` knows it by (api, chat, solana-crypto-service, ...)
         required: true
         type: string
       contract:
         description: The contract file in the calling repo
         required: true
         type: string
-    secrets:
-      FRONTENDS_READ_TOKEN:
-        description: Fine-grained, read-only (Contents) on arcanist-fullstack and arcanist-mobile only
-        required: true
 permissions:
   contents: read
+  id-token: write # signs in to AWS for the token
 jobs:
   typecheck:
     name: ${{ matrix.app }}
@@ -51,11 +53,24 @@ jobs:
         with:
           path: backend
           persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ecr-20221105044235743700000001
+          role-session-name: frontends-compile
+          aws-region: us-east-1
+      - name: Read the frontends token from SSM
+        id: token
+        run: |
+          token=$(aws ssm get-parameter --name /ci/frontends-read-token --with-decryption --query Parameter.Value --output text)
+          echo "::add-mask::$token"
+          echo "value=$token" >> "$GITHUB_OUTPUT"
+          # The role can push images: no later step (npm ci runs install scripts) gets its credentials
+          printf 'AWS_ACCESS_KEY_ID=\nAWS_SECRET_ACCESS_KEY=\nAWS_SESSION_TOKEN=\n' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           repository: arcanist-cloud/${{ matrix.app }}
           ref: ${{ matrix.ref }}
-          token: ${{ secrets.FRONTENDS_READ_TOKEN }}
+          token: ${{ steps.token.outputs.value }}
           path: app
           persist-credentials: false # the token only fetches the code; npm ci and tsc never see it
       - uses: actions/setup-node@v4
