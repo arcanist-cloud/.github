@@ -4,18 +4,20 @@
 
 ## Tests and Checks
 
-Set up the two Claude skills once per computer: [REVIEWS.md](https://github.com/arcanist-cloud/.github/blob/main/REVIEWS.md). Change ⬜ to ✅ when done; a row that doesn't apply gets ✅ n/a.
+Set up the two Claude skills once per computer: [REVIEWS.md](https://github.com/arcanist-cloud/.github/blob/main/REVIEWS.md).
+
+⬜ still to do · ✅ done · ➖ doesn't apply · 🟦 GitHub Actions runs it: the live result is in the checks at the bottom of this PR, and nobody merges on red.
 
 | ✓ | Check | How and when |
 |---|---|---|
-| ⬜ | **Tests written:** every behaviour change has a test (files listed below), or the PR says why none apply (docs, comments or styling only). | By you or your Claude, before opening the PR |
-| ⬜ | **Code and test quality:** checked the whole branch, meaning every changed line and the code it connects to (callers, tests), not the rest of the app. Every Must fix fixed. | Claude skill [`/ponytail:ponytail-review`](https://github.com/DietrichGebert/ponytail) (AI), before opening the PR. Verdict under Review. |
-| ⬜ | **Feature consistency:** compared each feature the branch touches against its feature specs and, in web and mobile, its feature-map items. If it says `Specs: needs update`, the spec PR merged first. | Claude skill [`/spec-review`](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md) (AI), before opening the PR. Verdict under Review. |
-| ⬜ | **Statuses and errors:** if a response or request changed, its statuses and errors follow [STATUS_CODES.md](https://github.com/arcanist-cloud/.github/blob/main/STATUS_CODES.md). | By you or your Claude, before opening the PR |
-| ⬜ | **Safe mid-deploy:** works while old pods still serve and older app builds are still installed, or the PR says why it's fine. | By you or your Claude, before opening the PR |
-| ⬜ | **Tests pass:** the repo's whole test suite. Web: typecheck, lint, Jest, Playwright. Backends with a contract also check every test response against it. | The repo's test run in GitHub Actions (non-AI), on every push. Green before merging. |
-| ⬜ | **Apps still compile** (backend PRs that change the contract file): web and mobile typecheck against the new contract. | "Frontends still compile" in GitHub Actions (non-AI), on every push. Green before merging. |
-| ⬜ | **Feature map** (web, mobile): every map item has a tagged test or a skip reason. | "Feature map" in GitHub Actions (non-AI), on every push. Green before merging. |
+| ⬜ | **Tests written.** Each new or changed behaviour has a test that would fail if it broke. List the test files below, or say why none apply (docs, comments or styling only). | Written by you or your Claude, while making the change. |
+| ⬜ | **Statuses and errors.** If the PR changes what an endpoint accepts or answers, its status codes and error messages follow [STATUS_CODES.md](https://github.com/arcanist-cloud/.github/blob/main/STATUS_CODES.md), so the apps show the right thing. | Checked by you or your Claude, while making the change. |
+| ⬜ | **Safe mid-deploy.** The change still works while old servers are serving and people are on older app builds, or the PR says why that's fine. | Checked by you or your Claude, while making the change. |
+| ⬜ | **Code and test quality.** An AI review of the whole branch: every changed line and the code it connects to (callers, tests), but not the rest of the app. It looks for bugs, security holes, missing tests and code that shouldn't exist. Every Must fix is fixed. | Claude skill [`/ponytail:ponytail-review`](https://github.com/DietrichGebert/ponytail) (AI), before opening the PR. Verdict line under Review. |
+| ⬜ | **Feature consistency.** An AI check that each feature the branch touches still matches its feature spec and, in web and mobile, its feature-map item. If it says `Specs: needs update`, the spec PR merges first. | Claude skill [`/spec-review`](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md) (AI), before opening the PR. Verdict line under Review. |
+| 🟦 | **Tests pass.** The repo's whole test suite runs. Web also typechecks and lints; backends with a contract also check every test response against it. | GitHub Actions (non-AI), on every push. |
+| 🟦 | **Apps still compile.** For backend PRs that change the contract file: web and mobile are typechecked against the new contract, so a field the apps read can't disappear unnoticed. | "Frontends still compile" in GitHub Actions (non-AI), on every push. |
+| 🟦 | **Feature map.** In web and mobile: every item in the feature map has a tagged test, or a reason it has none. | "Feature map" in GitHub Actions (non-AI), on every push. |
 
 Test files added or changed:
 
