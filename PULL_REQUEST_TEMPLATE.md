@@ -8,6 +8,12 @@ Set up the two Claude skills once per computer: [REVIEWS.md](https://github.com/
 
 ⬜ still to do · ✅ done · ⬛ doesn't apply · 🟦 GitHub Actions runs it: the live result is in the checks at the bottom of this PR, and nobody merges on red.
 
+<!-- Filling in this table (people and Claude alike):
+- Keep every row, in this order. Don't change a Check's first line or the How and when column.
+- Put one marker in the ✓ column: ✅ done, ⬛ doesn't apply, ⬜ not done yet. On a GitHub Actions row, keep 🟦 if it runs on this PR and change it to ⬛ if it doesn't.
+- Replace the "…" after "In this PR," with one or two full sentences about this PR: what was done, or why the row doesn't apply.
+-->
+
 | ✓ | Check | How and when |
 |---|---|---|
 | ⬜ | **Tests written:** Each new or changed behaviour has a test that would fail if the behaviour broke. List the test files below, or say why none are needed (docs, comments or styling only).<br><br>In this PR, … | You or 🟠 **Claude (AI)** write the tests **while writing the branch**. |
