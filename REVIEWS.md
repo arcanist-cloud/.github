@@ -65,10 +65,11 @@ so `git pull` keeps it current and it finds the specs next to itself.
 [instructions](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md), and tell it
 where your `feature-specs` clone is.
 
-## Make your agent run both without being asked
+## Make your agent run both and fill in the PR template
 
-Add this line to `~/.claude/CLAUDE.md` (or your agent's own instructions file):
+Opening a PR from the command line (`gh pr create --body-file`) skips GitHub's template, so the agent has to start
+from it itself. Add this line to `~/.claude/CLAUDE.md` (or your agent's own instructions file):
 
 ```markdown
-- Before opening a PR in an arcanist-cloud repo, run /ponytail:ponytail-review and /spec-review on the whole branch, fix every Must fix, and put both verdict lines in the PR's Review section.
+- Before opening a PR in an arcanist-cloud repo, run /ponytail:ponytail-review and /spec-review on the whole branch and fix every Must fix. Start the PR description from the repo's PR template (its own `.github/PULL_REQUEST_TEMPLATE.md`, else the org's in arcanist-cloud/.github), fill in every row of its Tests and Checks table as the comment above the table says, and put both verdict lines in its Review section.
 ```
