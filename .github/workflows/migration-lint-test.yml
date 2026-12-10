@@ -1,0 +1,26 @@
+name: Migration lint test
+on:
+  pull_request:
+    paths: [.github/actions/migration-lint/**, .github/workflows/migration-lint-test.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest # never self-hosted: this repo is public, so anyone can open a pull request
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URI: postgresql+psycopg2://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install alembic psycopg2-binary
+      - run: bash .github/actions/migration-lint/test.sh

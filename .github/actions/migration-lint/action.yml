@@ -1,0 +1,16 @@
+name: Migration lint
+# Fails a pull request whose new migration breaks the version that's still running: a dropped or renamed column or
+# table, a changed type, a new required column (DEPLOYS.md has the safe steps and the exception comment). For the
+# Postgres backends, Prisma or alembic; api uses strong_migrations. A step in each backend's test job:
+#
+#   - uses: arcanist-cloud/.github/.github/actions/migration-lint@main
+#
+# With alembic, put it after `pip install` and before `alembic upgrade head`: it runs the new migrations itself, on the
+# job's throwaway database. Does nothing when the branch adds no migration.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BASE: ${{ github.base_ref || 'main' }}
+      run: bash "$GITHUB_ACTION_PATH/lint.sh" "$BASE"

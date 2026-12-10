@@ -1,0 +1,27 @@
+# On: what breaks the version that's still running (DEPLOYS.md). Off, below: style, and locks that are over in
+# milliseconds on tables our size.
+# Not covered: a new unique index or check constraint that the old version's writes can fail. squawk's rule for it
+# (ban-new-write-restriction) also rejects a new column with a default, which DEPLOYS.md recommends.
+excluded_rules = [
+  # DEPLOYS.md asks for it: an old column is made optional before it's ignored
+  "ban-drop-not-null",
+  # Locks
+  "adding-field-with-default",
+  "adding-foreign-key-constraint",
+  "ban-concurrent-index-creation-in-transaction", # CI runs the migration, which then fails by itself
+  "constraint-missing-not-valid",
+  "disallowed-unique-constraint",
+  "require-concurrent-index-creation",
+  "require-concurrent-index-deletion",
+  "require-lock-timeout",
+  "require-statement-timeout",
+  # Style
+  "ban-char-field",
+  "prefer-bigint-over-int",
+  "prefer-bigint-over-smallint",
+  "prefer-identity",
+  "prefer-robust-stmts",
+  "prefer-text-field",
+  "prefer-timestamp-tz",
+  "require-enum-value-ordering",
+]
