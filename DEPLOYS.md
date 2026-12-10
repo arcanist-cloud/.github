@@ -100,20 +100,52 @@ backend version that still reads it has left prod.
    **N is the version your merge will build:** the repo's newest tag plus one. If another PR merges first, correct it.
    Too high only means waiting longer. Too low can drop the column while prod still reads it.
 3. **Drop it** once prod runs 1.0.N or newer: one PR with the migration, which also removes the ignore entry. Don't
-   merge it earlier, or both steps can reach prod in one promotion.
+   merge it earlier, or both steps can reach prod in one promotion. The migration lint can't see what prod runs, so it
+   stops every drop: add [an exception](#the-migration-lints-exceptions), with the ignore comment as its reason.
+
+### The migration lint's exceptions
+
+In every backend with a database, a PR's tests fail when its new migration drops, renames or retypes something, or makes
+a column required. When that's safe, or an [accepted blip](#accepting-a-short-blip), say why in a comment and tell the
+lint to skip that one change.
+
+Prisma, in `migration.sql` (the failed check names the rule to skip, here `ban-drop-column`):
+
+```sql
+-- no replacement; ignored since chat 1.0.70
+-- squawk-ignore ban-drop-column
+ALTER TABLE "Message" DROP COLUMN "legacyFlag";
+```
+
+Python: the lint reads the SQL your migration sends, not its Python comments. So write that change as SQL:
+
+```python
+op.execute("""
+    -- no replacement; ignored since marketplace 1.0.136
+    -- squawk-ignore ban-drop-column
+    ALTER TABLE marketplace_listings DROP COLUMN legacy_flag
+""")
+```
+
+api:
+
+```ruby
+# no replacement; ignored since api 1.0.197
+safety_assured { remove_column :users, :legacy_flag, :boolean }
+```
+
+In api, raw SQL (`execute`) always needs `safety_assured` too, because the lint can't read it.
 
 ### Accepting a short blip
 
 Sometimes two releases cost more than a minute of errors on something few people use. That's allowed when it's written
-down. The migration linter's exception carries the reason, and whoever promotes reads it first:
+down. The migration lint's exception carries the reason, and whoever promotes reads it first:
 
 ```sql
 -- Accepted blip: ~1 min of errors on the list of direct messages; deploy at a quiet hour.
 -- squawk-ignore ban-drop-column
 ALTER TABLE "DmRoom" DROP COLUMN "legacyTopic";
 ```
-
-In api, put the same comment above `safety_assured { remove_column :users, :legacy_flag, :boolean }`.
 
 A release with an accepted blip can't be rolled back without breaking that feature again. If it goes wrong, fix it
 with a new version.
@@ -177,7 +209,7 @@ person who makes the change checks it.
 | "Frontends still compile", on backend PRs | Whether the newest web and mobile code compiles with your contract | today |
 | Web and mobile's API types | Leave deprecated names out, so new code can't use them | coming in G3 P6 |
 | "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet | coming in G3 P6 and P8 |
-| Migration lint, on backend PRs | Whether a migration breaks the version still running | coming in G3 P14 |
+| Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
 | "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
 | A "live" tick on each helm-charts commit | Whether a promotion is live, not just merged | coming in G3 P5 |
 | The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | coming in G3 P11 |
