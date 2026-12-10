@@ -21,8 +21,8 @@ So a breaking change is never one step. It's three:
 3. **Contract:** delete the old name, once nothing still running uses it.
 
 For example, api's lists used to be paged with `page`, and now use `next_page_token`. api accepts both today, and marks
-`page` as deprecated. New web and mobile code sends only `next_page_token`. api deletes `page` once no allowed iOS
-version sends it.
+`page` as deprecated. Web and mobile move to sending only `next_page_token`. api deletes `page` once no allowed iOS
+version and no web in prod sends it.
 
 **The order is always: backend to prod, then the clients' release, then the cleanup.** A client release may only use
 what prod already serves.
@@ -42,7 +42,8 @@ nobody.
 | **Add a column** | Let it be empty, or give it a default: the old pods insert rows without it. | Make it required once every running version fills it in. |
 | **Drop a column** | Stop using it, and [add it to the ignore list](#ignoring-an-old-column). | Drop it in the next release, once prod runs the version that ignores it. |
 | **Rename a column** | Usually, don't: rename it in the code only (`alias_attribute` in Rails, `@map` in Prisma, `Column("old_name")` in SQLAlchemy). No migration, no risk. | If the database must change, it takes four releases: (1) add the new column and write both; (2) copy old to new for every row, read the new one, still write both; (3) stop using the old one, as in "Drop a column"; (4) drop it. |
-| **Change a column's type, or narrow it** | Widening is safe. Otherwise, treat it as a rename: a new column with the new type. | Narrow it once no running version writes the old values. |
+| **Change a column's type** | Treat it as a rename: a new column with the new type. Changing it in place usually rewrites the whole table, and nobody can save to it meanwhile. Making a text column longer is the usual exception. | As in "Rename a column". |
+| **Make a column's rules stricter** (required, shorter, fewer allowed values) | Stop writing the values that will no longer be allowed, and fix the rows that have them. | Make it stricter once no running version writes the old values. |
 | **Rename a table** | Usually, don't: rename it in the code only (`self.table_name`, `@@map`, `__tablename__`). | If the database must change, the migration renames it and creates a view with the old name, and its comment names the release that drops the view. Rehearse it on a throwaway database first, old version included. In api, Rails finds no primary key on a MySQL view, so the model needs `self.primary_key = "id"` one release earlier. |
 
 ### Marking an old API name
