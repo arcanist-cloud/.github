@@ -113,7 +113,7 @@ def walk(node, path, inside_old=False, beside=None):
     text = old_words(node)
     if text and not (inside_old or old(node) or (is_route and (path[-1], path[-2]) in replaced_routes)):
         here = {**(beside or {}), **fields, **(route_names(path[-2], node) if is_route else {})}
-        named = {t.rstrip(".") for t in re.findall(r"[\w/{}\[\].-]+", text)}
+        named = {t.rstrip(".") for t in re.findall(r"[\w/{}\[\].-]+", OLD_WORDS.sub(" ", text))}  # "old name" isn't `name`
         if not any(old(n) for k, n in here.items() if k in named):
             errors.append(f"The description of {label} calls a name old, but names nothing there that is marked as "
                           "old. Add the old name beside the new one, with `deprecated: true` and `x-replaced-by`.")
@@ -132,7 +132,6 @@ def walk(node, path, inside_old=False, beside=None):
 
 
 walk(doc, [])
-errors = list(dict.fromkeys(errors))  # a shared $ref'd schema is reached once per route that uses it
 annotate = "::error title=Old names are marked::" if os.environ.get("GITHUB_ACTIONS") else ""
 for e in errors:
     print(annotate + e)
