@@ -6,10 +6,11 @@ Before a PR in any Arcanist repo is ready, its author's AI agent runs two review
 | Review | Checks | Verdict line, for example |
 |---|---|---|
 | `ponytail-review` | The code: bugs, security, load, tests, code that shouldn't exist. | `ponytail-review 3f2a1c0: Ship. Fixed 1 (double send).` |
-| `spec-review` | The change against the [feature specs](https://github.com/arcanist-cloud/feature-specs) and, in web and mobile, the app's feature map. | `spec-review 3f2a1c0: Specs: in sync.` |
+| `spec-review` | The change against the [feature specs](https://github.com/arcanist-cloud/feature-specs) and, in web and mobile, the app's feature map. In a backend, also that every API name the branch makes old is [marked as old](DEPLOYS.md#marking-an-old-api-name). | `spec-review 3f2a1c0: Specs: in sync.` In a backend: `spec-review 3f2a1c0: Specs: in sync. Old API names: none.` |
 
 Run both on the same range: `origin/<default branch>...HEAD` (`dev` for arcanist-fullstack, `main` for the rest).
 Fix every Must fix. A `Specs: needs update` verdict means the spec PR in feature-specs merges first.
+`Old API names: not marked` means the branch marks them before its PR opens.
 
 Set each one up once per computer.
 

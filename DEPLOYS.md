@@ -57,6 +57,9 @@ Mark it in the backend's contract, `openapi.yaml`, with `deprecated: true` and `
 
 If nothing replaces it, write `x-replaced-by: null`. New code never uses a deprecated name.
 
+Mark the old name in the same PR that adds its replacement, in every route that has it. The `spec-review` skill checks
+this on every backend branch ([question 9](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md)).
+
 The [Versioning page](#what-checks-this-and-where-to-look) will show ✅ Now next to each name that no app uses any more.
 Until it exists, check by hand that the minimum iOS version is above every version that used the name, and that web's
 `main` doesn't use it. Either way, search the other backends for it too: the page only looks at the apps.
