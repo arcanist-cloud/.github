@@ -1,0 +1,11 @@
+# Rule 2: `title` names a replacement that isn't beside it (`name` is in another object).
+openapi: 3.0.3
+info: { title: missing-replacement, version: "1" }
+paths: {}
+components:
+  schemas:
+    Room:
+      type: object
+      properties:
+        owner: { type: object, properties: { name: { type: string } } }
+        title: { type: string, deprecated: true, x-replaced-by: name }

@@ -1,0 +1,10 @@
+# Rule 2: the route `/room-list` is replaced by `/rooms`, which is marked as old itself.
+openapi: 3.0.3
+info: { title: old-replacement, version: "1" }
+paths:
+  /room-list:
+    get: { deprecated: true, x-replaced-by: /rooms, responses: { "200": { description: rooms } } }
+  /rooms:
+    get: { deprecated: true, x-replaced-by: /v2/rooms, responses: { "200": { description: rooms } } }
+  /v2/rooms:
+    get: { responses: { "200": { description: rooms } } }
