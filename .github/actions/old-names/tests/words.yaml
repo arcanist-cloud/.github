@@ -1,0 +1,13 @@
+# Rule 3: `kind`'s description calls `type` its old name, but no `type` is marked beside it. The marked `page` and
+# `name` there don't count: the description doesn't name them ("old name" isn't `name`).
+openapi: 3.0.3
+info: { title: words, version: "1" }
+paths:
+  /rooms:
+    get:
+      parameters:
+        - { name: next_page_token, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer }, deprecated: true, x-replaced-by: next_page_token }
+        - { name: name, in: query, schema: { type: string }, deprecated: true, x-replaced-by: kind }
+        - { name: kind, in: query, schema: { type: string }, description: "Filter by kind (old name: type)" }
+      responses: { "200": { description: rooms } }

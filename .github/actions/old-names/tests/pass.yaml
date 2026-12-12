@@ -1,0 +1,37 @@
+# Every kind of mark done right: check.py must pass this.
+openapi: 3.0.3
+info: { title: pass, version: "1" }
+paths:
+  /rooms:
+    get:
+      description: Pages by next_page_token; older builds send page.
+      parameters:
+        - { name: next_page_token, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer }, deprecated: true, x-replaced-by: next_page_token }
+        - { name: kind, in: query, schema: { type: string }, description: "Filter by kind (old name: type)" }
+        - { name: type, in: query, schema: { type: string }, deprecated: true, x-replaced-by: kind }
+      responses:
+        "200":
+          description: rooms
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+  /room-list:
+    get:
+      deprecated: true
+      x-replaced-by: /rooms
+      description: The old name of /rooms.
+      responses: { "200": { description: rooms } }
+  /rooms/scrub:
+    post:
+      deprecated: true
+      x-replaced-by: null
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Room:
+      type: object
+      properties:
+        name: { type: string }
+        title: { type: string, deprecated: true, x-replaced-by: name, description: name, by its old name }
+        count: { type: integer, deprecated: true, x-replaced-by: null }

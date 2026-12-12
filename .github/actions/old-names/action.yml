@@ -1,0 +1,21 @@
+name: Old names are marked
+# Fails a pull request whose contract marks an old API name incompletely (G3 P17): `deprecated: true` without
+# `x-replaced-by`, a replacement that isn't beside it or is old itself, or a description that calls a name old while
+# nothing it names there is marked. DEPLOYS.md, "Marking an old API name", says how. "Frontends still compile" runs it
+# on every backend PR that changes the contract, so no backend calls it itself. Tests: test.sh.
+inputs:
+  contract:
+    description: The contract file, from the backend's root
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        CONTRACT: ${{ inputs.contract }}
+      run: |
+        pip install --quiet --disable-pip-version-check pyyaml==6.0.3
+        python "$GITHUB_ACTION_PATH/check.py" "$CONTRACT"
