@@ -44,7 +44,7 @@ def main(contract, rulebook=RULEBOOK):
             if not isinstance(operation, dict) or "responses" not in operation:
                 continue
             for status, response in operation["responses"].items():
-                if str(status) == "default":
+                if not str(status).isdigit():  # `default`, or a range such as 5XX
                     continue
                 where = f"{method.upper()} {path}"
                 if int(status) not in allowed:
