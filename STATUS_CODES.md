@@ -30,10 +30,13 @@ When in doubt, 200 with `{ "success": true }`: a 204's empty body breaks app cod
 | 422 | Well-formed, but a rule says no: a limit, a balance, an expired invite, a wrong quest answer | a malformed request (400) | show the error |
 | 429 | Too many requests: try again later, with a `Retry-After` header | a daily or count limit (422: retrying won't help) | the outbox waits and retries; elsewhere, show the error |
 | 500 | Our fault: a bug or broken data | anything the person can fix | show the error |
-| 502 | A service we depend on failed or answered wrongly | | "Can't connect"; the outbox retries |
-| 503 | A service we depend on is down: retry later | | "Can't connect"; the outbox retries |
+| 502 | A service we depend on, our database included, failed or answered wrongly, or its connection dropped during a write: what was asked may or may not have happened | nothing was done (503) | "Can't connect"; the outbox retries |
+| 503 | Nothing was done; try again: our database or a service we depend on can't be reached (or its connection dropped during a read), this server is restarting, or a setting it needs isn't configured here. May carry `Retry-After`. | anything after something was saved (502) | "Can't connect"; the outbox retries |
+| 504 | A service we depend on didn't answer in time: what was asked may or may not have happened | | "Can't connect"; the outbox retries |
 
 Rules:
+- **503 means nothing was done.** The apps resend a 503 by themselves, so a 503 after something was saved would
+  save it twice. If something may have been saved, it's 502 (or 504 for a timeout).
 - **Never 401 for "not allowed".** The apps refresh the token and may log the person out.
 - **Never 200 with an error inside** (`{ "success": false }` with 200). The apps show it as data: an empty list instead of "Couldn't load".
 - **Never forward another service's error unchanged.** Its status means something different to the apps here (its 401 is about *our* secret, not the person's login): answer 502 with your own `{ error }`.
@@ -50,11 +53,28 @@ Every error is one shape:
 ("undefined method '[]' for nil"): log that, and send a fixed sentence.
 
 Every api and chat error has `error` (a few add data next to it, like the under-13 answer's `message`).
-solana-crypto-service still sends `{ "success": false, "message" }` on some routes;
+solana-crypto-service and react-purchase still send `{ "success": false, "message" }` on some routes;
 the apps show `message` when there's no `error`, but new code sends `{ "error" }`.
 
 The apps show the `error` of a refusal as is. For no answer, or a 502, 503 or 504, they show "Can't connect to Reactive
 at this time" whatever the body says: there, `error` is for logs and the words below, not for people.
+
+## Database errors
+
+Every service with a database answers its errors the same way:
+
+| What happened | Status | `error` |
+|---|---|---|
+| No connection could be made (it's down, or the connection pool is full) | 503 | `The database is unavailable, try again` |
+| The connection dropped during a read | 503 | the same |
+| The connection dropped during a write: it may or may not have been saved | 502 | the same |
+| Any other database error | 500 | the route's own sentence |
+
+The first request after a database restart shouldn't fail at all: test a pooled connection before using it
+(SQLAlchemy's `pool_pre_ping`), or treat a dropped one as above.
+
+A server that's stopping answers what still arrives with 503 `Restarting, try again`, after finishing the requests
+already running.
 
 ## Words the apps react to
 
@@ -76,4 +96,17 @@ react to the word: they send that person to the step from the account's own `age
 | 1008 + `Authentication required` | the token is missing or expired | refresh and reconnect |
 | 1008 + any other reason | refused for good (not a member, no access, the channel was deleted, or api's 403 word) | stop |
 | 1013 | api couldn't check the token or the access | wait and reconnect |
-| anything else (1011 our fault, a restart) | | wait and reconnect; never log out |
+| anything else (1001 a restart, 1011 our fault) | | wait and reconnect; never log out |
+
+## Changing this file
+
+This file changes first, in its own pull request, and the code follows. A service or app that needs a status this file
+doesn't list, a new meaning for one, or a new word the apps react to waits until that pull request has merged.
+
+How that's held:
+- **Statuses:** "Statuses are in STATUS_CODES.md" (`.github/actions/status-codes`), in every backend's "Frontends still
+  compile", fails a contract that lists a status the tables above don't, or a 2xx that answers `success: false`. Each
+  backend's tests already fail an answer whose status its contract doesn't list, except where a route lists its errors
+  only as `default` (most of chat, solana-crypto-service and api): there, any status passes.
+- **Meanings and words:** no machine can check what a status means. The "Statuses and errors" row of every pull
+  request's checklist asks for it, and Claude's review checks it.

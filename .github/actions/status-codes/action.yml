@@ -1,0 +1,21 @@
+name: Statuses are in STATUS_CODES.md
+# Fails a pull request whose contract lists a status STATUS_CODES.md doesn't have, or a 2xx that answers
+# `success: false` (G3 P15). The statuses come from STATUS_CODES.md itself, so a new one is added there first.
+# "Frontends still compile" runs it on every backend PR that changes the contract, so no backend calls it itself.
+# Tests: test.sh.
+inputs:
+  contract:
+    description: The contract file, from the backend's root
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        CONTRACT: ${{ inputs.contract }}
+      run: |
+        pip install --quiet --disable-pip-version-check pyyaml==6.0.3
+        python "$GITHUB_ACTION_PATH/check.py" "$CONTRACT"

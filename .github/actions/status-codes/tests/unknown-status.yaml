@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info: { title: unknown-status, version: '1' }
+paths:
+  /rooms/{id}:
+    delete:
+      responses:
+        '200': { description: Gone }
+        '410': { description: It was here once }

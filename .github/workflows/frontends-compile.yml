@@ -17,8 +17,8 @@ name: Frontends still compile
 # iam_github-actions-ecr.tf; a new backend needs only its line in that role's trust list). Renew it there:
 #   aws ssm put-parameter --name /ci/frontends-read-token --type SecureString --overwrite --value file://<file>
 #
-# A second job, "Old names are marked" (G3 P17), checks the contract's own marks for old API names
-# (.github/actions/old-names). It needs no token.
+# Two more jobs check the contract itself, with no token: "Old names are marked" (G3 P17, .github/actions/old-names)
+# and "Statuses are in STATUS_CODES.md" (G3 P15, .github/actions/status-codes).
 on:
   workflow_call:
     inputs:
@@ -41,10 +41,31 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Another repo's job can leave root-owned files in the runner's workspace, and checkout then can't write
+      # (seen 2026-12-13). Same step as the backends' own workflows.
+      - name: Reclaim the workspace from root-owned files
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: arcanist-cloud/.github/.github/actions/old-names@main
+        with:
+          contract: ${{ inputs.contract }}
+  status-codes:
+    name: Statuses are in STATUS_CODES.md
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Reclaim the workspace from root-owned files  # see old-names
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: arcanist-cloud/.github/.github/actions/status-codes@main
         with:
           contract: ${{ inputs.contract }}
   typecheck:
@@ -65,6 +86,9 @@ jobs:
       SERVICE: ${{ inputs.service }}
       CONTRACT: ${{ github.workspace }}/backend/${{ inputs.contract }}
     steps:
+      - name: Reclaim the workspace from root-owned files  # see old-names
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
       - uses: actions/checkout@v4
         with:
           path: backend

@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: { title: pass, version: '1' }
+paths:
+  /rooms:
+    get:
+      responses:
+        '200': { description: The rooms, content: { application/json: { schema: { $ref: '#/components/schemas/Rooms' } } } }
+        '401': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Failure' }
+        default: { $ref: '#/components/responses/Failure' }
+    post:
+      responses:
+        '201': { description: Made, content: { application/json: { schema: { type: object, properties: { success: { type: boolean, enum: [true] } } } } } }
+        '502': { $ref: '#/components/responses/Failure' }
+        '504': { $ref: '#/components/responses/Failure' }
+components:
+  responses:
+    Failure:
+      description: An error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Failure' } } }
+  schemas:
+    Rooms: { type: object, properties: { rooms: { type: array, items: { type: string } } } }
+    Failure: { type: object, properties: { success: { type: boolean, enum: [false] }, error: { type: string } } }
