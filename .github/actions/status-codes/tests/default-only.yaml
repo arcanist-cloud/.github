@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info: { title: default-only, version: '1' }
+paths:
+  /rooms/{id}/messages:
+    post:
+      responses:
+        '201': { description: Sent }
+        default: { description: Any error }

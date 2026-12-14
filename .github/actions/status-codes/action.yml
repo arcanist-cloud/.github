@@ -1,6 +1,6 @@
 name: Statuses are in STATUS_CODES.md
-# Fails a pull request whose contract lists a status STATUS_CODES.md doesn't have, or a 2xx that answers
-# `success: false` (G3 P15). The statuses come from STATUS_CODES.md itself, so a new one is added there first.
+# Fails a pull request whose contract lists a status STATUS_CODES.md doesn't have, a 2xx that answers
+# `success: false`, or a route whose only error entry is `default` (G3 P15). The statuses come from STATUS_CODES.md itself, so a new one is added there first.
 # "Frontends still compile" runs it on every backend PR that changes the contract, so no backend calls it itself.
 # Tests: test.sh.
 inputs:
