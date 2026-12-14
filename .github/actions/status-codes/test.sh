@@ -20,5 +20,6 @@ expect() { # expect <pass|fail> <what the output must contain> <contract in test
 expect pass "Statuses are in STATUS_CODES.md in" pass.yaml
 expect fail "DELETE /rooms/{id} lists 410, which STATUS_CODES.md doesn't have" unknown-status.yaml
 expect fail "GET /rooms answers 200 with success: false" success-false.yaml
+expect fail 'POST /rooms/{id}/messages lists its errors only as `default`' default-only.yaml
 
 exit $failed

@@ -105,8 +105,8 @@ doesn't list, a new meaning for one, or a new word the apps react to waits until
 
 How that's held:
 - **Statuses:** "Statuses are in STATUS_CODES.md" (`.github/actions/status-codes`), in every backend's "Frontends still
-  compile", fails a contract that lists a status the tables above don't, or a 2xx that answers `success: false`. Each
-  backend's tests already fail an answer whose status its contract doesn't list, except where a route lists its errors
-  only as `default` (most of chat, solana-crypto-service and api): there, any status passes.
+  compile", fails a contract that lists a status the tables above don't, a 2xx that answers `success: false`, or a
+  route whose only error entry is `default`. Each backend's tests fail an answer whose status its contract doesn't
+  list, so every route lists each status it sends: a `default`-only route would let any status pass.
 - **Meanings and words:** no machine can check what a status means. The "Statuses and errors" row of every pull
   request's checklist asks for it, and Claude's review checks it.

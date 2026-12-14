@@ -1,4 +1,5 @@
-"""Fails a contract that lists a status STATUS_CODES.md doesn't, or a 2xx that answers `success: false` (G3 P15).
+"""Fails a contract that lists a status STATUS_CODES.md doesn't, a 2xx that answers `success: false`, or a route whose
+only error entry is `default` (G3 P15).
 
 The statuses come from STATUS_CODES.md's own tables, so a new one is added there first ("Changing this file").
 Reads OpenAPI 3 (`content`) and Swagger 2 (`schema`, api). Usage: check.py <contract> [<STATUS_CODES.md>]
@@ -43,10 +44,14 @@ def main(contract, rulebook=RULEBOOK):
         for method, operation in (operations or {}).items():
             if not isinstance(operation, dict) or "responses" not in operation:
                 continue
+            where = f"{method.upper()} {path}"
+            statuses = [str(status) for status in operation["responses"]]
+            if "default" in statuses and not any(status[0] in "45" for status in statuses):
+                problems.append(f"{where} lists its errors only as `default`, so the tests let any status through: list "
+                                "each status it sends instead (STATUS_CODES.md, \"Changing this file\").")
             for status, response in operation["responses"].items():
                 if not str(status).isdigit():  # `default`, or a range such as 5XX
                     continue
-                where = f"{method.upper()} {path}"
                 if int(status) not in allowed:
                     problems.append(f"{where} lists {status}, which STATUS_CODES.md doesn't have: add it there first "
                                     '(its "Changing this file"), or use the status it gives for this meaning.')
