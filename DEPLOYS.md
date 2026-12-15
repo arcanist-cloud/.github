@@ -214,7 +214,7 @@ person who makes the change checks it.
 |---|---|---|
 | "Frontends still compile", on backend PRs | Whether the newest web and mobile code compiles with your contract, including the paths and query parameters they send | today |
 | Web and mobile's API types | Leave deprecated names out, so new code can't use them | today |
-| "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Until it runs on its own, run `npm run contracts:prod` in the app before a release | coming in G3 P4 (web) and P8 (iOS) |
+| "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Web: on every pull request into `main`, and by hand on `dev` (Actions → Release check). iOS: until it runs on its own, run `npm run contracts:prod` in the app before a release | today on web; coming in G3 P8 (iOS) |
 | Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
 | "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, and whether a name described as old is marked | today |
 | "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
