@@ -1,0 +1,23 @@
+# Deletes only what the base branch marks as old (`page`, and /legacy with its field), and `fresh`, which prod never had.
+openapi: 3.0.3
+info: { title: marked, version: "1" }
+paths:
+  /rooms/{room_id}:
+    get:
+      parameters:
+        - { name: room_id, in: path, required: true, schema: { type: string } }
+        - { name: next_page_token, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: a room
+          content: { application/json: { schema: { $ref: "#/components/schemas/Room" } } }
+components:
+  schemas:
+    Room:
+      type: object
+      properties:
+        name: { type: string }
+        title: { type: string }
+        items:
+          type: array
+          items: { type: object, properties: { id: { type: string }, label: { type: string } } }
