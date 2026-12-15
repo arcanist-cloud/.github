@@ -12,10 +12,9 @@ name: Frontends still compile
 #       uses: arcanist-cloud/.github/.github/workflows/frontends-compile.yml@main
 #       with: { service: chat, contract: openapi.yaml }
 #
-# The token that checks out the two apps lives once, in AWS SSM (/ci/frontends-read-token, read-only on
-# arcanist-fullstack and arcanist-mobile), read with the AWS role the builds already use (infra
-# iam_github-actions-ecr.tf; a new backend needs only its line in that role's trust list). Renew it there:
-#   aws ssm put-parameter --name /ci/frontends-read-token --type SecureString --overwrite --value file://<file>
+# The two apps are checked out with a token from the read-only "Arcanist CI Read" GitHub App
+# (.github/actions/github-app-token, app: ci-read; G3 P4). Every arcanist-cloud repo may get one, so a new backend
+# needs nothing set up, and nothing expires.
 #
 # Two more jobs check the contract itself, with no token: "Old names are marked" (G3 P17, .github/actions/old-names)
 # and "Statuses are in STATUS_CODES.md" (G3 P15, .github/actions/status-codes).
@@ -32,7 +31,7 @@ on:
         type: string
 permissions:
   contents: read
-  id-token: write # signs in to AWS for the token
+  id-token: write # signs in to AWS for the App's key
 jobs:
   old-names:
     name: Old names are marked
@@ -93,24 +92,18 @@ jobs:
         with:
           path: backend
           persist-credentials: false
-      - uses: aws-actions/configure-aws-credentials@v4
+      # Read-only, and only this app's repo. Its AWS sign-in stays inside the action, so npm ci (which runs install
+      # scripts) never gets AWS credentials.
+      - id: app
+        uses: arcanist-cloud/.github/.github/actions/github-app-token@main
         with:
-          role-to-assume: arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ecr-20221105044235743700000001
-          role-session-name: frontends-compile
-          aws-region: us-east-1
-      - name: Read the frontends token from SSM
-        id: token
-        run: |
-          token=$(aws ssm get-parameter --name /ci/frontends-read-token --with-decryption --query Parameter.Value --output text)
-          echo "::add-mask::$token"
-          echo "value=$token" >> "$GITHUB_OUTPUT"
-          # The role can push images: no later step (npm ci runs install scripts) gets its credentials
-          printf 'AWS_ACCESS_KEY_ID=\nAWS_SECRET_ACCESS_KEY=\nAWS_SESSION_TOKEN=\n' >> "$GITHUB_ENV"
+          app: ci-read
+          repositories: ${{ matrix.app }}
       - uses: actions/checkout@v4
         with:
           repository: arcanist-cloud/${{ matrix.app }}
           ref: ${{ matrix.ref }}
-          token: ${{ steps.token.outputs.value }}
+          token: ${{ steps.app.outputs.token }}
           path: app
           persist-credentials: false # the token only fetches the code; npm ci and tsc never see it
       # No `cache: npm`: the self-hosted VMs keep ~/.npm between jobs, so GitHub's cache only added a download
