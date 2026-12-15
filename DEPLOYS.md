@@ -61,7 +61,9 @@ Mark the old name in the same PR that adds its replacement, in every route that 
 this on every backend branch ([question 9](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md)).
 On the PR, "Old names are marked" fails when a mark is incomplete: no `x-replaced-by`, a replacement that isn't beside
 it or is old itself, or a description that says "old name" or "older builds" while the name it calls old isn't marked
-there. For example, `attribute_id` described as "old name: trait_id" needs a marked `trait_id` beside it.
+there. For example, `attribute_id` described as "old name: trait_id" needs a marked `trait_id` beside it. It also fails
+when the PR deletes a name that prod still serves and `main` never marked as old, and it lists the lines in the other
+backends that mention each deleted name, for you to check.
 
 The [Versioning page](#what-checks-this-and-where-to-look) will show ✅ Now next to each name that no app uses any more.
 Until it exists, check by hand that the minimum iOS version is above every version that used the name, and that web's
@@ -216,7 +218,7 @@ person who makes the change checks it.
 | Web and mobile's API types | Leave deprecated names out, so new code can't use them | today |
 | "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Web: on every pull request into `main`, and by hand on `dev` (Actions → Release check). iOS: until it runs on its own, run `npm run contracts:prod` in the app before a release | today on web; coming in G3 P8 (iOS) |
 | Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
-| "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, and whether a name described as old is marked | today |
+| "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, whether a name described as old is marked, and whether a deleted name that prod serves was marked first | today |
 | "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
 | A "live" tick on each helm-charts commit | Whether a promotion is live, not just merged | coming in G3 P5 |
 | The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | coming in G3 P11 |

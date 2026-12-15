@@ -1,12 +1,18 @@
 name: Old names are marked
 # Fails a pull request whose contract marks an old API name incompletely (G3 P17): `deprecated: true` without
 # `x-replaced-by`, a replacement that isn't beside it or is old itself, or a description that calls a name old while
-# nothing it names there is marked. DEPLOYS.md, "Marking an old API name", says how. "Frontends still compile" runs it
-# on every backend PR that changes the contract, so no backend calls it itself. Tests: test.sh.
+# nothing it names there is marked (check.py). With `service`, it also fails when the pull request deletes a name the
+# contract at prod's tag has and the base branch never marked as old, and lists where the other backends mention each
+# deleted name (deleted.py; P17 step 2). DEPLOYS.md, "Marking an old API name", says how. "Frontends still compile"
+# runs it on every backend PR that changes the contract, so no backend calls it itself. Tests: test.sh.
 inputs:
   contract:
     description: The contract file, from the backend's root
     required: true
+  service:
+    description: The backend's folder in helm-charts, for its prod tag. Empty skips the deletion check.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -19,3 +25,58 @@ runs:
       run: |
         pip install --quiet --disable-pip-version-check pyyaml==6.0.3
         python "$GITHUB_ACTION_PATH/check.py" "$CONTRACT"
+    # Reads helm-charts, this backend's base branch and prod tag, and the other backends. The job needs id-token: write.
+    - id: token
+      if: inputs.service != '' && github.base_ref != ''
+      uses: arcanist-cloud/.github/.github/actions/github-app-token@main
+      with:
+        app: ci-read
+    - if: inputs.service != '' && github.base_ref != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        CONTRACT: ${{ inputs.contract }}
+        SERVICE: ${{ inputs.service }}
+        BASE: ${{ github.base_ref }}
+        REPO: ${{ github.repository }}
+      run: |
+        d="$RUNNER_TEMP/old-names"
+        rm -rf "$d" && mkdir -p "$d"
+        get() { # get <repo> <path> <ref> <file>: 0 when fetched, 1 when the file isn't there; anything else stops
+          local code
+          code=$(curl -sS -o "$4" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$1/contents/$2?ref=$3")
+          [ "$code" = 200 ] && return 0
+          [ "$code" = 404 ] && return 1
+          echo "::error::GitHub answered $code for $1 $2 at $3."; exit 1
+        }
+        get arcanist-cloud/helm-charts "helm-charts/$SERVICE/values-prod.yaml" main "$d/values.yaml" \
+          || { echo "helm-charts has no values-prod.yaml for $SERVICE, so prod serves none of its names."; exit 0; }
+        tag=$(python -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["image"]["tag"])' "$d/values.yaml")
+        get "$REPO" "$CONTRACT" "$BASE" "$d/base.yaml" || { echo "$BASE has no $CONTRACT, so nothing was deleted."; exit 0; }
+        get "$REPO" "$CONTRACT" "$tag" "$d/prod.yaml" || { echo "Prod's $tag has no $CONTRACT, so it serves none of its names."; exit 0; }
+        echo "Comparing with $BASE and with prod's $tag."
+        failed=0
+        python "$GITHUB_ACTION_PATH/deleted.py" "$CONTRACT" "$d/base.yaml" "$d/prod.yaml" "$d/names" || failed=1
+        [ -s "$d/names" ] || exit $failed
+
+        # Information, not a failure: a name like `page` is everywhere. The first 20 lines per name and backend.
+        self=${REPO#*/}
+        {
+          echo "### Where the other backends mention the names this PR deletes"
+          echo
+          echo "Not a failure. Check each line that calls $self, then say in the PR that nothing uses the name."
+          for b in api chat solana-crypto-service react-purchase jwt-server marketplace notifications generic-upload npc; do
+            [ "$b" = "$self" ] && continue
+            git clone -q --depth 1 "https://x-access-token:$GH_TOKEN@github.com/arcanist-cloud/$b.git" "$d/$b"
+            while read -r kind value; do
+              if [ "$kind" = route ]; then # /rooms/{room_id} matches /rooms/<anything>
+                found=$(git -C "$d/$b" grep -n -E -e "$(sed 's/[.]/\\./g; s/{[^}]*}/[^\/]+/g' <<<"$value")" -- ':!*lock*' | head -20 || true)
+              else
+                found=$(git -C "$d/$b" grep -n -w -F -e "$value" -- ':!*lock*' | head -20 || true)
+              fi
+              [ -z "$found" ] || printf '\n`%s` in %s:\n```\n%s\n```\n' "$value" "$b" "$found"
+            done < "$d/names"
+          done
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+        exit $failed
