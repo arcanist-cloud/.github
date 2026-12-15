@@ -43,6 +43,7 @@ def names(path):
         if not found or not isinstance(found[0], dict):
             return
         schema, seen = found
+        inside_old = inside_old or schema.get("deprecated") is True
         for part in schema.get("allOf", []) + schema.get("oneOf", []) + schema.get("anyOf", []):
             fields(part, route, place, prefix, inside_old, seen)
         if "items" in schema:
