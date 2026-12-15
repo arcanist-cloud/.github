@@ -1,0 +1,30 @@
+name: GitHub App token test
+# Proves .github/actions/github-app-token on a pull request: the read-only App reads a private repo, and the App that
+# can push is refused, because AWS gives its key only to runs on a main branch.
+on:
+  pull_request:
+    paths: [.github/actions/github-app-token/**, .github/workflows/github-app-token-test.yml]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest # never self-hosted: this repo is public, so anyone can open a pull request
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        uses: ./.github/actions/github-app-token
+        with:
+          app: ci-read
+          repositories: helm-charts
+      - name: The read-only token reads a private repo
+        env:
+          GH_TOKEN: ${{ steps.read.outputs.token }}
+        run: test "$(gh api repos/arcanist-cloud/helm-charts --jq .private)" = true
+      - id: push
+        uses: ./.github/actions/github-app-token
+        continue-on-error: true
+        with:
+          app: ci
+      - name: The App that can push is refused on a pull request
+        run: test "${{ steps.push.outcome }}" = failure

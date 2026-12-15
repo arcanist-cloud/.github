@@ -1,0 +1,64 @@
+name: GitHub App token
+description: A short-lived token from the "Arcanist CI" or "Arcanist CI Read" GitHub App
+# A token from one of arcanist-cloud's CI GitHub Apps, instead of a personal token (G3 P4). It lasts an hour at most
+# and is revoked when the job ends.
+#   app: ci       "Arcanist CI": can push (contents, issues, pull requests: write). For version tags, helm-charts'
+#                 values-dev.yaml and the iOS version bump. AWS gives its key only to runs on a repo's main branch
+#                 (infra: arcanist-iam-githubactions-ci-app), so on a pull request this action fails.
+#   app: ci-read  "Arcanist CI Read": can only read code. For pull-request checks that read other repos.
+# The job needs `permissions: id-token: write`. The AWS sign-in stays inside this action, so it doesn't replace the
+# job's own (for example ECR's). A client id isn't secret; each App's key is in SSM.
+# Test: .github/workflows/github-app-token-test.yml.
+inputs:
+  app:
+    description: ci or ci-read
+    required: true
+  repositories:
+    description: Only these repos (names, comma or newline separated). Empty means every repo.
+    required: false
+    default: ""
+outputs:
+  token:
+    description: The token
+    value: ${{ steps.token.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - id: app
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        case "$APP" in
+          ci) printf '%s\n' role=arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ci-app client-id=Iv23liAtUEMdXXy2kDbU key=/ci/github-app-ci-key ;;
+          ci-read) printf '%s\n' role=arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ci-read client-id=Iv23lilCpaL8MyMT9BXj key=/ci/github-app-ci-read-key ;;
+          *) echo "::error::app must be ci or ci-read, not '$APP'"; exit 1 ;;
+        esac >> "$GITHUB_OUTPUT"
+    - id: aws
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ steps.app.outputs.role }}
+        role-session-name: github-app-token
+        aws-region: us-east-1
+        output-credentials: true
+        output-env-credentials: false
+    - id: key
+      shell: bash
+      env:
+        AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+        AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        AWS_REGION: us-east-1
+        NAME: ${{ steps.app.outputs.key }}
+      run: |
+        key=$(aws ssm get-parameter --name "$NAME" --with-decryption --query Parameter.Value --output text)
+        # A multi-line secret is masked line by line
+        while IFS= read -r line; do [ -n "$line" ] && echo "::add-mask::$line"; done <<< "$key"
+        { echo "key<<END_OF_KEY"; echo "$key"; echo "END_OF_KEY"; } >> "$GITHUB_OUTPUT"
+    - id: token
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ steps.app.outputs.client-id }}
+        private-key: ${{ steps.key.outputs.key }}
+        owner: arcanist-cloud
+        repositories: ${{ inputs.repositories }}
