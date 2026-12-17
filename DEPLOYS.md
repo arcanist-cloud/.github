@@ -220,7 +220,7 @@ person who makes the change checks it.
 | Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
 | "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, whether a name described as old is marked, and whether a deleted name that prod serves was marked first | today |
 | "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
-| A "live" tick on each helm-charts commit | Whether a promotion is live, not just merged | coming in G3 P5 |
-| The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | coming in G3 P11 |
+| A "live" tick (`argocd/<app>`) on the helm-charts commit Argo deployed | Whether a promotion is live, not just merged. Argo deploys only the newest of commits merged close together, so the tick may be on a later commit than yours | today |
+| The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | today |
 | The **[Deploy status](https://github.com/arcanist-cloud/helm-charts/issues/121)** issue, pinned in helm-charts | What's live on dev, prod and the App Store, which old names and columns can go, and when to raise the minimum, in full | today |
 | The **Versioning** page in arcanist-internal | The same, in plain words | coming in G3 P13 |
