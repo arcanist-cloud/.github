@@ -77,8 +77,8 @@ backend version that still reads it has left prod.
    soon as your code stops filling it in. In the same PR, let it be empty or give it a default the old version can
    read.
 2. **Ignore it,** with a comment that says what replaces it and which version started ignoring it. The
-   [Deploy status issue](#what-checks-this-and-where-to-look) reads this comment, so keep its form: `no replacement; ignored since <service> 1.0.N`, or
-   `replaced by <table>.<column>; ignored since <service> 1.0.N`.
+   [Deploy status issue](#what-checks-this-and-where-to-look) reads this comment, so keep its form:
+   `no replacement; ignored since <service> 1.0.N`, or `replaced by <table>.<column>; ignored since <service> 1.0.N`.
 
    Rails, in the model, one line per column:
 
