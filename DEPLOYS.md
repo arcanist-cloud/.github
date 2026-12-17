@@ -224,4 +224,4 @@ person who makes the change checks it.
 | A "live" tick (`argocd/<app>`) on the helm-charts commit Argo deployed | Whether a promotion is live, not just merged. Argo deploys only the newest of commits merged close together, so the tick may be on a later commit than yours | today |
 | The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | today |
 | The **[Deploy status](https://github.com/arcanist-cloud/helm-charts/issues/121)** issue, pinned in helm-charts | What's live on dev, prod and the App Store, which old names and columns can go, and when to raise the minimum, in full | today |
-| The **Versioning** page in arcanist-internal | The same, in plain words | coming in G3 P13 |
+| The **Versioning** page in arcanist-internal | The same, in plain words | today |
