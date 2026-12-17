@@ -1,0 +1,3 @@
+Accurate as of December 17, 2026 at 3:00 pm PST. (Test fixture: deleted.py reads only the data below.)
+
+<!-- deploy-status-data:v1 H4sIAAAAAAACCr3RTUsDMRAG4L8y5KSw1OxqLfRcES91oQs91LKkm+nuYpqEbGKV0v9uxmK1ftFePGZm3swDs2FP6LrWaDaENAEWrBQeZYHPPlbYCCtcLdBBOkgg49k1CA+XQ87BriCfFCxGJFqHFaViYrZhDq2hbNUIT32jqMGsqJGeVXAO9dvvOm4pqV5684iauqFDeUeY2Xz/ese09xNIe7x3lcAUF3CWOyPPdwKFHqcNUpDRSD8BoSWIpY923yDQKljHlIuzosOP2NisY2opVIfbBE7l57FcHIMfG9+0uv7OfQjZgPeBGF9M3oU/Sbc3BVworEX1cijTQal/4AjbftLsIGUrT7bs7/rLLX++1Xz7Coyayg28AgAA -->

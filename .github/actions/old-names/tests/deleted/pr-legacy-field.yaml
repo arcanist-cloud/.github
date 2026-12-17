@@ -1,0 +1,34 @@
+# Deletes only `legacy_id`, which isn't marked itself: it counts as old because /legacy is, so the Deploy status
+# table's row for GET /legacy decides.
+openapi: 3.0.3
+info: { title: legacy field, version: "1" }
+paths:
+  /rooms/{room_id}:
+    get:
+      parameters:
+        - { name: room_id, in: path, required: true, schema: { type: string } }
+        - { name: next_page_token, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer }, deprecated: true, x-replaced-by: next_page_token }
+      responses:
+        "200":
+          description: a room
+          content: { application/json: { schema: { $ref: "#/components/schemas/Room" } } }
+  /legacy:
+    get:
+      deprecated: true
+      x-replaced-by: null
+      responses:
+        "200":
+          description: old
+          content: { application/json: { schema: { type: object } } }
+components:
+  schemas:
+    Room:
+      type: object
+      properties:
+        name: { type: string }
+        title: { type: string }
+        fresh: { type: string }
+        items:
+          type: array
+          items: { type: object, properties: { id: { type: string }, label: { type: string } } }
