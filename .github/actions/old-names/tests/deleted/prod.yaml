@@ -14,7 +14,10 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Room" } } }
   /legacy:
     get:
-      responses: { "200": { description: old } }
+      responses:
+        "200":
+          description: old
+          content: { application/json: { schema: { type: object, properties: { legacy_id: { type: string } } } } }
 components:
   schemas:
     Room:

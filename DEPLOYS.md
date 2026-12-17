@@ -66,7 +66,9 @@ when the PR deletes a name that prod still serves and `main` never marked as old
 backends that mention each deleted name, for you to check.
 
 The [Deploy status issue](#what-checks-this-and-where-to-look) shows ✅ Now next to each name that no app uses any more.
-Search the other backends for it too: the issue only looks at the apps.
+"Old names are marked" also fails when the PR deletes a name prod serves that the issue doesn't show as ✅ Now: an
+allowed iOS version or web in prod still uses it, or the issue doesn't list it yet (it does once `main` marks it and the
+next deploy refreshes the issue). Search the other backends for it too: the issue only looks at the apps.
 
 ### Ignoring an old column
 
@@ -218,8 +220,7 @@ person who makes the change checks it.
 | Web and mobile's API types | Leave deprecated names out, so new code can't use them | today |
 | "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Web: on every pull request into `main`, and by hand on `dev` (Actions → Release check). iOS: in Actions → iOS release, before it builds | today |
 | Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
-| "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, whether a name described as old is marked, and whether a deleted name that prod serves was marked first | today |
-| "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
+| "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, whether a name described as old is marked, and whether a deleted name that prod serves was marked first and is no longer used by an allowed iOS version or web in prod (from the Deploy status issue) | today |
 | A "live" tick (`argocd/<app>`) on the helm-charts commit Argo deployed | Whether a promotion is live, not just merged. Argo deploys only the newest of commits merged close together, so the tick may be on a later commit than yours | today |
 | The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | today |
 | The **[Deploy status](https://github.com/arcanist-cloud/helm-charts/issues/121)** issue, pinned in helm-charts | What's live on dev, prod and the App Store, which old names and columns can go, and when to raise the minimum, in full | today |

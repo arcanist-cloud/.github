@@ -2,9 +2,11 @@ name: Old names are marked
 # Fails a pull request whose contract marks an old API name incompletely (G3 P17): `deprecated: true` without
 # `x-replaced-by`, a replacement that isn't beside it or is old itself, or a description that calls a name old while
 # nothing it names there is marked (check.py). With `service`, it also fails when the pull request deletes a name the
-# contract at prod's tag has and the base branch never marked as old, and lists where the other backends mention each
-# deleted name (deleted.py; P17 step 2). DEPLOYS.md, "Marking an old API name", says how. "Frontends still compile"
-# runs it on every backend PR that changes the contract, so no backend calls it itself. Tests: test.sh.
+# contract at prod's tag has and the base branch never marked as old, or that an allowed iOS version or web prod still
+# uses, as the Deploy status issue says (G3 P12; the CI Read App needs Issues: Read-only), and lists where the other
+# backends mention each deleted name (deleted.py; P17 step 2). DEPLOYS.md, "Marking an old API name", says how.
+# "Frontends still compile" runs it on every backend PR that changes the contract, so no backend calls it itself.
+# Tests: test.sh.
 inputs:
   contract:
     description: The contract file, from the backend's root
@@ -25,7 +27,8 @@ runs:
       run: |
         pip install --quiet --disable-pip-version-check pyyaml==6.0.3
         python "$GITHUB_ACTION_PATH/check.py" "$CONTRACT"
-    # Reads helm-charts, this backend's base branch and prod tag, and the other backends. The job needs id-token: write.
+    # Reads helm-charts (and its Deploy status issue, when a marked name is deleted), this backend's base branch and prod
+    # tag, and the other backends. The job needs id-token: write.
     - id: token
       if: inputs.service != '' && github.base_ref != ''
       uses: arcanist-cloud/.github/.github/actions/github-app-token@main
@@ -57,7 +60,7 @@ runs:
         get "$REPO" "$CONTRACT" "$tag" "$d/prod.yaml" || { echo "Prod's $tag has no $CONTRACT, so it serves none of its names."; exit 0; }
         echo "Comparing with $BASE and with prod's $tag."
         failed=0
-        python "$GITHUB_ACTION_PATH/deleted.py" "$CONTRACT" "$d/base.yaml" "$d/prod.yaml" "$d/names" || failed=1
+        python "$GITHUB_ACTION_PATH/deleted.py" "$CONTRACT" "$d/base.yaml" "$d/prod.yaml" "$d/names" "$SERVICE" || failed=1
         [ -s "$d/names" ] || exit $failed
 
         # Information, not a failure: a name like `page` is everywhere. The first 20 lines per name and backend.

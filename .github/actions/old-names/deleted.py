@@ -1,5 +1,5 @@
-"""Old names are marked, when a pull request deletes one (G3 P17 step 2).
-Usage: deleted.py <pr contract> <base contract> <prod contract> [<names file>]
+"""Old names are marked, when a pull request deletes one (G3 P17 step 2), and no app in use still uses it (G3 P12).
+Usage: deleted.py <pr contract> <base contract> <prod contract> [<names file> [<service> [<issue body file>]]]
 
 It fails when the pull request deletes a name that the contract prod runs still has, and the base branch doesn't mark
 it as old. Names are compared route by route, after following every `$ref`, so renaming or moving a shared schema
@@ -8,10 +8,19 @@ answers of a route together). Path parameters don't count: apps fill them in by 
 field marked as old counts as marked. A name added after prod's version can be deleted freely.
 The names file gets every deleted name, one per line ("name <name>" or "route <path>"), for the job to look up in
 the other backends.
+With <service>, it also fails when a marked name prod still has is used by an allowed iOS version or web prod, as the
+pinned Deploy status issue in helm-charts says (its "Deprecated Names and Fields" table: every allowed app compiled
+against the contracts without their old names, by helm-charts' scripts/deploy-status/usage.mjs). The issue is read
+from GitHub with GH_TOKEN, only when there's such a name; tests pass its body as a file.
 """
+import base64
+import gzip
+import json
 import os
 import re
 import sys
+import urllib.error
+import urllib.request
 
 import yaml
 
@@ -94,28 +103,114 @@ def label(key, written):
     return f"{verb} {written}" if place == "route" else f"`{name}` ({verb} {written}, {place})"
 
 
+def leaf(name):  # "items[].id" -> "id"
+    return re.split(r"\.|\[\]", name)[-1]
+
+
+def row_names(key, written):
+    """The Deploy status table's names for a name: its own, then those of the fields and route it sits in, whose rows
+    cover it when it isn't marked itself. A route is "GET /rooms/{room_id}"; anything else its own name, which other
+    old names of the same backend can share, so every row found counts."""
+    while key:
+        yield f"{key[0]} {written}" if key[2] == "route" else leaf(key[3])
+        key = parent(key)
+
+
+def annotation(title):
+    return f"::error title={title}::" if os.environ.get("GITHUB_ACTIONS") else ""
+
+
+def stop(message):
+    print(annotation("Apps in use") + message)
+    sys.exit(1)
+
+
+def status_data(body_file):
+    """The data hidden in the Deploy status issue (helm-charts' render-issue.mjs, dataComment), or a stop."""
+    if body_file:
+        body = open(body_file, encoding="utf-8").read()
+    else:
+        request = urllib.request.Request(
+            "https://api.github.com/repos/arcanist-cloud/helm-charts/issues?labels=deploy-status&state=open&per_page=1",
+            headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json",
+                     "X-GitHub-Api-Version": "2022-11-28"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                issues = json.load(answer)
+        except urllib.error.HTTPError as e:
+            hint = ' The "Arcanist CI Read" App needs "Issues: Read-only".' if e.code in (403, 404) else ""
+            stop(f"GitHub answered {e.code} when asked for the Deploy status issue.{hint}")
+        except urllib.error.URLError as e:
+            stop(f"Couldn't reach GitHub for the Deploy status issue: {e.reason}.")
+        if not issues:
+            stop("helm-charts has no open Deploy status issue, so nobody knows which apps use the deleted names.")
+        body = issues[0].get("body") or ""
+    m = re.search(r"<!-- deploy-status-data:v(\d+) ([A-Za-z0-9+/=]+) -->", body)
+    if not m:
+        stop(f"The Deploy status issue ({DEPLOY_STATUS}) has no status data in it.")
+    if m.group(1) != "1":
+        stop("The Deploy status issue's data is a newer version than this check understands. Update deleted.py.")
+    return json.loads(gzip.decompress(base64.b64decode(m.group(2))))
+
+
+def in_use(keys, service, body_file):
+    """Prints each name an allowed app still uses, or that the Deploy status table doesn't list; True if any."""
+    data = status_data(body_file)
+    rows = {}
+    for r in data["deprecated"]:
+        if r["repo"] == service:
+            rows.setdefault(r["old"], []).append(r)
+    found = False
+    for k in keys:
+        written = base[k][1]
+        listed = [n for n in dict.fromkeys(row_names(k, written)) if n in rows]
+        if not listed:
+            found = True
+            print(f"{annotation('Apps in use')}{label(k, written)} isn't in the Deploy status issue's Deprecated Names "
+                  f"table (accurate as of {data['updatedText']}), so it isn't known whether an app uses it. The table "
+                  f"lists a name once {service}'s main marks it as old and the issue refreshes after the next deploy; "
+                  f"then run this check again.")
+            continue
+        own = next(row_names(k, written))
+        for name in listed:
+            for r in rows[name]:
+                if not r["deleteNow"]:
+                    found = True
+                    via = "" if name == own else f" (the table's row for `{name}`)"
+                    print(f"{annotation('Apps in use')}{label(k, written)} is still used by {r['usedInText']}{via}, so "
+                          f"it can't be deleted yet. Deploy status ({DEPLOY_STATUS}) says \"Delete When Min Version Is: "
+                          f"{r['deleteWhen']}\".")
+    if not found:
+        print(f"No allowed app uses the deleted names (Deploy status, accurate as of {data['updatedText']}).")
+    return found
+
+
 pr, base, prod = (names(p) for p in sys.argv[1:4])
 deleted = sorted(k for k in base if k not in pr)
+deleted_set = set(deleted)
 unmarked = [k for k in deleted if k in prod and not base[k][0]]
 unmarked_set = set(unmarked)
 errors = [k for k in unmarked if parent(k) not in unmarked_set]  # a whole route or field, not each name in it
 
 if len(sys.argv) > 4:
-    deleted_set = set(deleted)
     lines = {}  # each name once, in order
     for k in deleted:
         if k[2] == "route":
             lines[f"route {base[k][1]}"] = None
         elif parent(k) not in deleted_set:
-            lines["name " + re.split(r"\.|\[\]", k[3])[-1]] = None  # "items[].id" -> "id"
+            lines["name " + leaf(k[3])] = None
     with open(sys.argv[4], "w", encoding="utf-8") as f:
         f.writelines(line + "\n" for line in lines)
 
-annotate = "::error title=Old names are marked::" if os.environ.get("GITHUB_ACTIONS") else ""
 for k in errors:
-    print(f"{annotate}{label(k, base[k][1])} is live in prod and was never marked as old. Mark it first, so the "
-          f"Deploy status issue ({DEPLOY_STATUS}) can say when it's safe to delete.")
+    print(f"{annotation('Old names are marked')}{label(k, base[k][1])} is live in prod and was never marked as old. "
+          f"Mark it first, so the Deploy status issue ({DEPLOY_STATUS}) can say when it's safe to delete.")
 if errors:
     print(f"\n{len(errors)} deleted name(s) were never marked as old. How to mark one: {DEPLOYS}")
+
+# The marked names prod still serves, each whole route or field once: an allowed app may still use them.
+served = [k for k in deleted if k in prod and base[k][0] and parent(k) not in deleted_set]
+used = len(sys.argv) > 5 and bool(served) and in_use(served, sys.argv[5], sys.argv[6] if len(sys.argv) > 6 else None)
+if errors or used:
     sys.exit(1)
 print(f"Deleted names: {len(deleted)}, all marked as old or newer than prod.")
