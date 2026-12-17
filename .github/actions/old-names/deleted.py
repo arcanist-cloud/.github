@@ -17,6 +17,7 @@ import yaml
 
 VERBS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 DEPLOYS = "https://github.com/arcanist-cloud/.github/blob/main/DEPLOYS.md#marking-an-old-api-name"
+DEPLOY_STATUS = "https://github.com/arcanist-cloud/helm-charts/issues/121"
 
 
 def names(path):
@@ -113,7 +114,7 @@ if len(sys.argv) > 4:
 annotate = "::error title=Old names are marked::" if os.environ.get("GITHUB_ACTIONS") else ""
 for k in errors:
     print(f"{annotate}{label(k, base[k][1])} is live in prod and was never marked as old. Mark it first, so the "
-          "Versioning page can say when it's safe to delete.")
+          f"Deploy status issue ({DEPLOY_STATUS}) can say when it's safe to delete.")
 if errors:
     print(f"\n{len(errors)} deleted name(s) were never marked as old. How to mark one: {DEPLOYS}")
     sys.exit(1)
