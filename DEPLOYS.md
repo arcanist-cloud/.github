@@ -65,9 +65,8 @@ there. For example, `attribute_id` described as "old name: trait_id" needs a mar
 when the PR deletes a name that prod still serves and `main` never marked as old, and it lists the lines in the other
 backends that mention each deleted name, for you to check.
 
-The [Versioning page](#what-checks-this-and-where-to-look) will show ✅ Now next to each name that no app uses any more.
-Until it exists, check by hand that the minimum iOS version is above every version that used the name, and that web's
-`main` doesn't use it. Either way, search the other backends for it too: the page only looks at the apps.
+The [Deploy status issue](#what-checks-this-and-where-to-look) shows ✅ Now next to each name that no app uses any more.
+Search the other backends for it too: the issue only looks at the apps.
 
 ### Ignoring an old column
 
@@ -78,7 +77,7 @@ backend version that still reads it has left prod.
    soon as your code stops filling it in. In the same PR, let it be empty or give it a default the old version can
    read.
 2. **Ignore it,** with a comment that says what replaces it and which version started ignoring it. The
-   Versioning page will read this comment, so keep its form: `no replacement; ignored since <service> 1.0.N`, or
+   [Deploy status issue](#what-checks-this-and-where-to-look) reads this comment, so keep its form: `no replacement; ignored since <service> 1.0.N`, or
    `replaced by <table>.<column>; ignored since <service> 1.0.N`.
 
    Rails, in the model, one line per column:
@@ -203,8 +202,9 @@ the oldest iOS version we allow. Anyone on an older one sees "Update Required" a
 
 - **Never raise it before that version is live on the App Store.** "Pending review" isn't live: everyone would be told
   to update to something they can't get.
-- **A developer raises it,** in a helm-charts PR, once the newer version is live. After 2 months without a raise, the
-  Versioning page will recommend one.
+- **A developer raises it,** in a helm-charts PR, once the newer version is live: the
+  [Deploy status issue](#what-checks-this-and-where-to-look) shows which version is live. After 2 months without a
+  raise, it recommends one.
 - Raising it is what lets old API names be deleted.
 
 ## What checks this, and where to look
@@ -216,11 +216,11 @@ person who makes the change checks it.
 |---|---|---|
 | "Frontends still compile", on backend PRs | Whether the newest web and mobile code compiles with your contract, including the paths and query parameters they send | today |
 | Web and mobile's API types | Leave deprecated names out, so new code can't use them | today |
-| "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Web: on every pull request into `main`, and by hand on `dev` (Actions → Release check). iOS: until it runs on its own, run `npm run contracts:prod` in the app before a release | today on web; coming in G3 P8 (iOS) |
+| "Calls only what prod serves", on web and iOS releases | Whether the release uses something prod doesn't have yet. Web: on every pull request into `main`, and by hand on `dev` (Actions → Release check). iOS: in Actions → iOS release, before it builds | today |
 | Migration lint, in each backend PR's tests | Whether a migration breaks the version still running. It can't judge a new unique index or check constraint: make sure yourself that the old version never saves what it rejects | today |
 | "Old names are marked", on backend PRs that change the contract | Whether each old name in the contract says what replaces it, whether a name described as old is marked, and whether a deleted name that prod serves was marked first | today |
 | "Apps in use still compile", on backend PRs | Whether the oldest allowed iOS version and web in prod still work with your contract | coming in G3 P12 |
 | A "live" tick on each helm-charts commit | Whether a promotion is live, not just merged | coming in G3 P5 |
 | The prod-bump check, on helm-charts PRs | What has to be promoted first, the migrations that will run, and whether the minimum is safe to raise | coming in G3 P11 |
-| The **Deploy status** issue in helm-charts | What's live on dev, prod and the App Store, and which old names and columns can go, in full | coming in G3 P10 |
+| The **[Deploy status](https://github.com/arcanist-cloud/helm-charts/issues/121)** issue, pinned in helm-charts | What's live on dev, prod and the App Store, which old names and columns can go, and when to raise the minimum, in full | today |
 | The **Versioning** page in arcanist-internal | The same, in plain words | coming in G3 P13 |

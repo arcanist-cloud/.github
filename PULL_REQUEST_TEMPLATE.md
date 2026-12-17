@@ -1,6 +1,6 @@
 ## What and why
 
-**For users:** <!-- One full, plain sentence a user would understand, describing what changes for them, or "Nothing users can see." Mobile's Versioning page shows this line in "Changes Since Last Version". -->
+**For users:** <!-- One full, plain sentence a user would understand, describing what changes for them, or "Nothing users can see." For mobile, the Deploy status issue (pinned in helm-charts) shows this line in "Changes Since Last Version". -->
 
 -
 
