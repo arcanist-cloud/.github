@@ -27,6 +27,7 @@ components:
       type: object
       properties:
         name: { type: string }
+        page: { type: integer, deprecated: true, x-replaced-by: nextPageToken }
         title: { type: string }
         fresh: { type: string }
         items:
