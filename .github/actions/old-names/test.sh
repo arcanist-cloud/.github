@@ -63,6 +63,8 @@ expect_in_use() { # expect_in_use <pass|fail> <what the output must contain> <pr
 
 # One of `page`'s two rows is still used; GET /legacy (with its field) is used by nothing; `fresh` is newer than prod
 expect_in_use fail '`page` (GET /rooms/{room_id}, query) is still used by iOS 1.0.4, Web (Prod), so it' pr-marked.yaml issue.md
+# The answer's `page` is the other row (replaced by nextPageToken, used by nothing): the query's row doesn't count
+expect_in_use pass "No allowed app uses the deleted names" pr-answer-page.yaml issue.md
 # `legacy_id` has no row of its own in chat (api's row doesn't count), so GET /legacy's row decides
 expect_in_use pass "No allowed app uses the deleted names" pr-legacy-field.yaml issue.md
 expect_in_use fail '`legacy_id` (GET /legacy, answer) is still used by iOS 1.0.4 (the table'"'"'s row for `GET /legacy`)' \

@@ -30,7 +30,9 @@ DEPLOY_STATUS = "https://github.com/arcanist-cloud/helm-charts/issues/121"
 
 
 def names(path):
-    """{(route, place, name): (marked as old, route as written)}, e.g. (("GET", "/rooms/{}"), "answer", "items[].id")"""
+    """{(route, place, name): (marked as old, route as written, what its own marks say replaces it)}, e.g.
+    (("GET", "/rooms/{}"), "answer", "items[].id"). The replacements are the Deploy status table's `current` (None for
+    `x-replaced-by: null`, a route's with its method); empty when only a route or field it sits in is marked."""
     doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
     out = {}
 
@@ -48,6 +50,9 @@ def names(path):
     def old(n, seen):
         return isinstance(n, dict) and (n.get("deprecated") is True or (deref(n, seen) or ({}, 0))[0].get("deprecated") is True)
 
+    def replacement(n, seen):  # read as helm-charts' deprecatedNames reads it: from the schema a $ref leads to
+        return (deref(n, seen) or ({}, 0))[0].get("x-replaced-by")
+
     def fields(schema, route, place, prefix, inside_old, seen):
         found = deref(schema, seen)
         if not found or not isinstance(found[0], dict):
@@ -60,13 +65,14 @@ def names(path):
             fields(schema["items"], route, place, prefix + "[]", inside_old, seen)
         for name, field in (schema.get("properties") or {}).items():
             full = f"{prefix}.{name}" if prefix else name
-            marked = inside_old or old(field, seen)
-            add(route, place, full, marked)
-            fields(field, route, place, full, marked, seen)
+            own = old(field, seen)
+            add(route, place, full, inside_old or own, [replacement(field, seen)] if own else [])
+            fields(field, route, place, full, inside_old or own, seen)
 
-    def add(route, place, name, marked):
+    def add(route, place, name, marked, replaced=()):
         key = (route[0], route[1], place, name)
-        out[key] = (out.get(key, (False,))[0] or marked, route[2])  # several answers: marked in one counts
+        was = out.get(key, (False, None, frozenset()))
+        out[key] = (was[0] or marked, route[2], was[2] | set(replaced))  # several answers: marked in one counts
 
     for written, item in (doc.get("paths") or {}).items():
         shared = item.get("parameters", [])
@@ -75,11 +81,13 @@ def names(path):
                 continue
             route = (verb.upper(), re.sub(r"\{[^}]*\}", "{}", written), written)
             route_old = op.get("deprecated") is True
-            add(route, "route", "", route_old)
+            to = op.get("x-replaced-by")
+            add(route, "route", "", route_old, [f"{verb.upper()} {to}" if to else None] if route_old else [])
             for p in shared + op.get("parameters", []):
                 found = deref(p, frozenset())
                 if found and found[0].get("in") in ("query", "header"):
-                    add(route, found[0]["in"], found[0]["name"], route_old or old(p, frozenset()))
+                    own = old(p, frozenset())
+                    add(route, found[0]["in"], found[0]["name"], route_old or own, [replacement(p, frozenset())] if own else [])
             for media in ((deref(op.get("requestBody") or {}, frozenset()) or ({},))[0].get("content") or {}).values():
                 fields(media.get("schema"), route, "body", "", route_old, frozenset())
             for answer in (op.get("responses") or {}).values():
@@ -108,11 +116,11 @@ def leaf(name):  # "items[].id" -> "id"
 
 
 def row_names(key, written):
-    """The Deploy status table's names for a name: its own, then those of the fields and route it sits in, whose rows
-    cover it when it isn't marked itself. A route is "GET /rooms/{room_id}"; anything else its own name, which other
-    old names of the same backend can share, so every row found counts."""
+    """The Deploy status table's names for a name, each with the key it's for: its own, then those of the fields and
+    route it sits in, whose rows cover it when it isn't marked itself. A route is "GET /rooms/{room_id}"; anything else
+    its own name, which other old names of the same backend can share (in_use tells them apart by replacement)."""
     while key:
-        yield f"{key[0]} {written}" if key[2] == "route" else leaf(key[3])
+        yield (f"{key[0]} {written}" if key[2] == "route" else leaf(key[3])), key
         key = parent(key)
 
 
@@ -163,7 +171,10 @@ def in_use(keys, service, body_file):
     found = False
     for k in keys:
         written = base[k][1]
-        listed = [n for n in dict.fromkeys(row_names(k, written)) if n in rows]
+        listed = {}  # each table name once, with the key it was found for
+        for n, key in row_names(k, written):
+            if n in rows:
+                listed.setdefault(n, key)
         if not listed:
             found = True
             print(f"{annotation('Apps in use')}{label(k, written)} isn't in the Deploy status issue's Deprecated Names "
@@ -171,9 +182,12 @@ def in_use(keys, service, body_file):
                   f"lists a name once {service}'s main marks it as old and the issue refreshes after the next deploy; "
                   f"then run this check again.")
             continue
-        own = next(row_names(k, written))
-        for name in listed:
-            for r in rows[name]:
+        own = next(row_names(k, written))[0]
+        for name, key in listed.items():
+            # Same spelling, other rows: chat's query `page` (→ next_page_token) isn't its answer's (→ nextPageToken).
+            # The rows whose replacement is this place's; none of them matching, all of them, to be safe.
+            replaced = base[key][2] if key in base else frozenset()
+            for r in [r for r in rows[name] if r["current"] in replaced] or rows[name]:
                 if not r["deleteNow"]:
                     found = True
                     via = "" if name == own else f" (the table's row for `{name}`)"

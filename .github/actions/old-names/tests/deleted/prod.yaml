@@ -24,6 +24,7 @@ components:
       type: object
       properties:
         name: { type: string }
+        page: { type: integer }
         title: { type: string }
         items:
           type: array
