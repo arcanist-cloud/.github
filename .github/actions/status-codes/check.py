@@ -4,7 +4,7 @@ differently does to the apps (P15 step 4), into $GITHUB_STEP_SUMMARY when it's s
 
 The statuses come from status-codes.yaml, so a new one is added there first (STATUS_CODES.md, "Changing this file").
 Reads OpenAPI 3 (`content`) and Swagger 2 (`schema`, api).
-Usage: check.py <contract> [--base <the same contract before the change>] [--rules <status-codes.yaml>]
+Usage: check.py <contract> [--base <the same contract before the change>]
 A --base file that doesn't exist or is empty counts as a contract with no routes (a new backend).
 """
 import argparse
@@ -104,9 +104,8 @@ def main(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("contract")
     parser.add_argument("--base")
-    parser.add_argument("--rules", default=RULES)
     args = parser.parse_args(argv)
-    with open(args.rules, encoding="utf-8") as f:
+    with open(RULES, encoding="utf-8") as f:
         rules = yaml.safe_load(f)
     rows = {row["status"]: row for row in rules["success"] + rules["errors"] if isinstance(row["status"], int)}
     with open(args.contract, encoding="utf-8-sig") as f:  # a missing contract is an error, unlike a missing --base
