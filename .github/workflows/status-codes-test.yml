@@ -1,7 +1,7 @@
 name: Status codes test
 on:
   pull_request:
-    paths: [.github/actions/status-codes/**, .github/workflows/status-codes-test.yml, STATUS_CODES.md]
+    paths: [.github/actions/status-codes/**, .github/workflows/status-codes-test.yml, STATUS_CODES.md, status-codes.yaml]
 permissions:
   contents: read
 jobs:

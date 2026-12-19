@@ -1,0 +1,205 @@
+# What every status, error word and socket close code means, and what web and mobile do about it (G3 P15 step 4).
+#
+# The one source. STATUS_CODES.md's tables are made from it (`python .github/actions/status-codes/render.py`, and the
+# "Status codes test" fails a STATUS_CODES.md that's out of date); the status check reads its statuses; web and mobile
+# turn it into a lookup table (`npm run contracts`), so both apps react to a code the same way. Change it first, in its
+# own pull request (STATUS_CODES.md, "Changing this file").
+#
+# Each error row says:
+#   action  what the apps do in the end (the names are explained under `actions`)
+#   retry   which requests the apps send again by themselves first, after `retry_delays_ms` (under `retries`)
+#   outbox  what the outbox does with a chat message, DM, comment, post or like that got this answer (under `outbox`)
+#   sees    what the person sees, in a plain sentence
+#   only_when  the condition that makes it safe for a server to send it; break it and the apps do the wrong thing
+
+# A request the apps retry by itself waits this long before each new try: 3.5 s in all, which covers a pod's ~2 s
+# restart gap. A Retry-After of 5 s or less replaces the wait; a longer one ends the tries.
+retry_delays_ms: [500, 1000, 2000]
+retry_after_max_s: 5
+
+actions:
+  show-error: Show the server's `error` (or its `message`) in a toast or on the screen.
+  cant-connect: Show "Can't connect to Reactive at this time" (or "No internet connection" when the phone or browser is offline), whatever the body says.
+  refresh-then-retry-once: Refresh the login and send the request once more. If the refresh is refused, log out.
+  locked-screen: Go to the locked screen (the account is scheduled for deletion).
+  logout: Log out.
+  keep-session: Keep the person logged in; the next request tries again.
+  reconnect: Wait and reconnect (1 s, 2 s, 4 s ... up to 30 s). Never log out.
+  refresh-then-reconnect: Refresh the login once, then reconnect.
+  stop: Stay disconnected.
+
+retries:
+  none: No request is sent again.
+  any: Any request is sent again, writes included.
+  reads-and-keyed: Reads (GET) and requests with an `Idempotency-Key` are sent again. Other writes aren't, because the first one may have been saved.
+
+outbox:
+  retry: Waits (2 s, 4 s ... up to 5 minutes) and sends again.
+  stop: Stops sending until the app comes back to the front or the page changes; the screen is moving anyway.
+  refused: Marks it "Not sent" (a like goes back to what the server has), and the next one in its line goes.
+
+success:
+  - status: 200
+    means: Done, here's the answer. The default for reads, updates and creates.
+    example: "`GET /api/v2/current-user`"
+  - status: 201
+    means: Created something new.
+    only_when: the route can also answer 200 for "it already existed"
+    example: "chat `POST /dm/rooms`: 201 new room, 200 your existing 1:1 with that person"
+  - status: 202
+    means: "Started, not finished: ask again (send the same request with the same key)."
+    example: a token mint still running; a quest waiting for an admin
+  - status: 204
+    means: Done, nothing to send back.
+    only_when: the apps read no answer from the route
+    example: api's tracking ping; removing a block
+
+errors:
+  - status: 400
+    means: "The request is malformed: a missing or wrong field, bad JSON."
+    not_for: a rule saying no (422)
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence.
+  - status: 401
+    means: "Not logged in: no token, or it's expired or revoked."
+    not_for: '"not allowed" (403)'
+    action: refresh-then-retry-once
+    retry: none
+    outbox: stop
+    sees: Nothing, when the refresh works; otherwise the sign-in page.
+    only_when: the login itself is missing, expired or revoked
+  - status: 403
+    means: Logged in, but not allowed.
+    not_for: '"not logged in" (401)'
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence.
+  - status: 404
+    means: It doesn't exist, or the caller may not know it does (a community someone is banned from answers 404, like one that's gone).
+    not_for: a missing setting or relation that should exist (500)
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The screen says so ("This community isn't available") or goes back.
+  - status: 409
+    means: "Conflicts with the current state: a used key, already opened."
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence.
+  - status: 422
+    means: "Well-formed, but a rule says no: a limit, a balance, an expired invite, a wrong quest answer."
+    not_for: a malformed request (400)
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence.
+  - status: 429
+    means: "Too many requests: try again later, with a `Retry-After` header."
+    not_for: "a daily or count limit (422: retrying won't help)"
+    action: show-error
+    retry: none
+    outbox: retry
+    sees: The server's sentence; a message in the outbox waits and goes later.
+  - status: 500
+    means: "Our fault: a bug or broken data."
+    not_for: anything the person can fix
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence ("Something went wrong. Please try again." when it has none).
+  - status: 502
+    means: "A service we depend on, our database included, failed or answered wrongly, or its connection dropped during a write: what was asked may or may not have happened."
+    not_for: nothing was done (503)
+    action: cant-connect
+    retry: reads-and-keyed
+    outbox: retry
+    sees: A little more spinner if a retry works; otherwise "Can't connect to Reactive at this time".
+  - status: 503
+    means: "Nothing was done; try again: our database or a service we depend on can't be reached (or its connection dropped during a read), this server is restarting, or a setting it needs isn't configured here. May carry `Retry-After`."
+    not_for: anything after something was saved (502)
+    action: cant-connect
+    retry: any
+    outbox: retry
+    sees: A little more spinner if a retry works; otherwise "Can't connect to Reactive at this time".
+    only_when: nothing was done, so sending the request again can't do it twice
+  - status: 504
+    means: "A service we depend on didn't answer in time: what was asked may or may not have happened."
+    action: cant-connect
+    retry: reads-and-keyed
+    outbox: retry
+    sees: A little more spinner if a retry works; otherwise "Can't connect to Reactive at this time".
+  - status: no answer
+    means: "Nothing answered: no connection, a timeout, or our servers can't be reached at all."
+    action: cant-connect
+    retry: reads-and-keyed
+    outbox: retry
+    sees: A little more spinner if a retry works; otherwise "No internet connection" offline, or "Can't connect to Reactive at this time".
+  - status: other
+    means: "Any status not listed here, such as a proxy's 413."
+    action: show-error
+    retry: none
+    outbox: refused
+    sees: The server's sentence ("Something went wrong. Please try again." when it has none).
+
+# These exact `error` values change what the apps do, or did in builds still in use. Never reword them; a new one goes
+# here first. A word's row wins over its status's row.
+words:
+  - status: 401
+    error: Token has expired
+    sent_by: api (and every service that asks api's `GET /api/v2/whoami`)
+    action: refresh-then-retry-once
+    retry: none
+    outbox: stop
+    sees: Nothing, when the refresh works; otherwise the sign-in page.
+  - status: 403
+    error: account_pending_deletion
+    sent_by: the same
+    action: locked-screen
+    retry: none
+    outbox: stop
+    shown_as: Your account is scheduled for deletion.
+    sees: The locked screen.
+  - status: 503
+    error: Auth service unavailable
+    sent_by: the same, when api or jwt-server couldn't check the token
+    action: cant-connect
+    retry: any
+    outbox: retry
+    sees: A little more spinner if a retry works; otherwise "Can't connect to Reactive at this time". Never a logout.
+    only_when: the token check failed before anything else ran
+
+# The answer to the apps' own login refresh (jwt-server `POST /refresh-token`), which refresh-then-retry-once and the
+# sockets' refresh-then-reconnect send.
+refresh:
+  - status: 401
+    action: logout
+    sees: The sign-in page.
+  - status: 403
+    action: logout
+    sees: The sign-in page.
+  - status: other
+    action: keep-session
+    sees: Nothing changes; the next request refreshes again.
+  - status: no answer
+    action: keep-session
+    sees: Nothing changes; the next request refreshes again.
+
+# chat's sockets. The first row that matches wins; a row with no reason matches any reason.
+sockets:
+  - close: 1008
+    reason: Authentication required
+    means: the token is missing or expired
+    action: refresh-then-reconnect
+  - close: 1008
+    means: refused for good (not a member, no access, the channel was deleted, or api's 403 word)
+    action: stop
+  - close: 1013
+    means: api couldn't check the token or the access
+    action: reconnect
+  - close: other
+    means: anything else (1001 a restart, 1006 a dropped connection, 1011 our fault)
+    action: reconnect
