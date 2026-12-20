@@ -67,6 +67,7 @@ jobs:
         run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2 # HEAD^1 is the base branch: the report compares the contract with it
           persist-credentials: false
       - uses: arcanist-cloud/.github/.github/actions/status-codes@main
         with:

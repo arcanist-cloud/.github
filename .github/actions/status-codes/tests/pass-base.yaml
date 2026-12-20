@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info: { title: pass before the change, version: '1' }
+paths:
+  /rooms:
+    get:
+      responses:
+        '200': { description: The rooms, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Failure' }
+        default: { $ref: '#/components/responses/Failure' }
+    post:
+      responses:
+        '201': { description: Made }
+        '502': { description: Another sentence before the change }
+        '504': { $ref: '#/components/responses/Failure' }
+components:
+  responses:
+    Failure: { description: An error }
