@@ -12,65 +12,64 @@ Run both on the same range: `origin/<default branch>...HEAD` (`dev` for arcanist
 Fix every Must fix. A `Specs: needs update` verdict means the spec PR in feature-specs merges first.
 `Old API names: not marked` means the branch marks them before its PR opens.
 
-Set each one up once per computer.
+**Merge on green.** Every PR also runs "PR description is filled in": it's red while a row of the Tests and Checks
+table still says "In this PR, …", is marked ❌ or has no mark, or while the Review section has no `ponytail-review`
+or `spec-review` verdict line. GitHub Free can't stop a merge, so it's on whoever merges: wait until every check has
+finished green. Merging on red needs a written reason in the PR.
 
-## ponytail-review
+## Set up, once per computer (Claude Code)
 
-In Claude Code:
+Run one box from the folder that holds your Arcanist repos. Each step skips itself if it's done, so running it again
+is safe, and it's how you get later changes to the rules.
 
+macOS or Linux:
+
+```sh
+[ -d feature-specs ] || git clone https://github.com/arcanist-cloud/feature-specs.git
+mkdir -p ~/.claude/skills
+[ -e ~/.claude/skills/spec-review ] || ln -s "$PWD/feature-specs/skills/spec-review" ~/.claude/skills/spec-review
+claude plugin marketplace add DietrichGebert/ponytail
+claude plugin install ponytail@ponytail
+curl -fsSL https://raw.githubusercontent.com/arcanist-cloud/.github/main/AGENT_RULES.md -o ~/.claude/arcanist-rules.md
+grep -qsxF '@~/.claude/arcanist-rules.md' ~/.claude/CLAUDE.md || echo '@~/.claude/arcanist-rules.md' >> ~/.claude/CLAUDE.md
 ```
-/plugin marketplace add DietrichGebert/ponytail
-/plugin install ponytail@ponytail
+
+Windows (PowerShell; the junction needs no admin rights):
+
+```powershell
+if (-not (Test-Path feature-specs)) { git clone https://github.com/arcanist-cloud/feature-specs.git }
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+if (-not (Test-Path "$HOME\.claude\skills\spec-review")) { cmd /c mklink /J "$HOME\.claude\skills\spec-review" "$PWD\feature-specs\skills\spec-review" }
+claude plugin marketplace add DietrichGebert/ponytail
+claude plugin install ponytail@ponytail
+Invoke-WebRequest https://raw.githubusercontent.com/arcanist-cloud/.github/main/AGENT_RULES.md -OutFile "$HOME\.claude\arcanist-rules.md"
+if (-not (Select-String -Quiet -SimpleMatch '@~/.claude/arcanist-rules.md' "$HOME\.claude\CLAUDE.md" -ErrorAction SilentlyContinue)) { Add-Content -Encoding utf8 "$HOME\.claude\CLAUDE.md" '@~/.claude/arcanist-rules.md' }
 ```
 
-Then run `/ponytail:ponytail-review` on the branch. The plugin also turns on "ponytail mode" (lean code) in every
-session; `/ponytail lite` softens it, and "stop ponytail" turns it off for that session.
+What it does:
 
-**Other agents:** give yours ponytail's
-[review instructions](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md).
+- **spec-review:** clones `feature-specs` (a private repo: you need access to arcanist-cloud) and links its skill into
+  Claude Code's skills folder. A link, not a copy, so `git pull` in the clone keeps it current, and it finds the specs
+  next to itself. Leave that clone on `main`.
+- **ponytail-review:** installs the ponytail plugin. It also turns on "ponytail mode" (lean code) in every session;
+  `/ponytail lite` softens it, and "stop ponytail" turns it off for that session.
+- **The rules:** saves [AGENT_RULES.md](AGENT_RULES.md) as `~/.claude/arcanist-rules.md` and imports it from
+  `~/.claude/CLAUDE.md` with one `@` line. That's what makes your agent run both reviews, fill in the template (which
+  `gh pr create --body-file` skips) and merge on green. If your `~/.claude/CLAUDE.md` still has the older one-line rule
+  from this page ("Before opening a PR in an arcanist-cloud repo, …"), delete it: the import replaces it.
 
-## spec-review
+Then run `/ponytail:ponytail-review` and `/spec-review` on the branch.
 
-The skill lives in `feature-specs` (a private repo: you need access to arcanist-cloud). Link it rather than copy it,
-so `git pull` keeps it current and it finds the specs next to itself.
+To remove the spec-review link later: `rm ~/.claude/skills/spec-review`, or on Windows
+`cmd /c rmdir "$HOME\.claude\skills\spec-review"`. Never a recursive delete: it follows the link and empties your
+clone.
 
-1. Clone `feature-specs` next to your other Arcanist repos, and leave that checkout on `main`:
+## Cursor and other agents
 
-   ```sh
-   git clone https://github.com/arcanist-cloud/feature-specs.git
-   ```
+They don't read `~/.claude/CLAUDE.md` or its skills, so give them the same three things yourself:
 
-2. From the folder that holds the clone, link its skill into Claude Code's skills folder:
-
-   - macOS or Linux:
-
-     ```sh
-     mkdir -p ~/.claude/skills
-     ln -s "$PWD/feature-specs/skills/spec-review" ~/.claude/skills/spec-review
-     ```
-
-   - Windows (PowerShell; a junction needs no admin rights):
-
-     ```powershell
-     New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-     cmd /c mklink /J "$HOME\.claude\skills\spec-review" "$PWD\feature-specs\skills\spec-review"
-     ```
-
-   To remove the link later: `rm ~/.claude/skills/spec-review`, or on Windows
-   `cmd /c rmdir "$HOME\.claude\skills\spec-review"`. Never a recursive delete: it follows the link and empties
-   your clone.
-
-3. Run `/spec-review` on the branch (or ask for "spec review").
-
-**Other agents:** give yours the skill's
-[instructions](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md), and tell it
-where your `feature-specs` clone is.
-
-## Make your agent run both and fill in the PR template
-
-Opening a PR from the command line (`gh pr create --body-file`) skips GitHub's template, so the agent has to start
-from it itself. Add this line to `~/.claude/CLAUDE.md` (or your agent's own instructions file):
-
-```markdown
-- Before opening a PR in an arcanist-cloud repo, run /ponytail:ponytail-review and /spec-review on the whole branch and fix every Must fix. Start the PR description from the repo's PR template (its own `.github/PULL_REQUEST_TEMPLATE.md`, else the org's in arcanist-cloud/.github), fill in every row of its Tests and Checks table as the comment above the table says, and put both verdict lines in its Review section.
-```
+- **The rules:** paste [AGENT_RULES.md](AGENT_RULES.md) into the agent's own instructions. In Cursor: Settings →
+  Rules → User Rules. Without it, the agent writes its own description, and "PR description is filled in" fails.
+- **ponytail-review:** its [review instructions](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md).
+- **spec-review:** the skill's [instructions](https://github.com/arcanist-cloud/feature-specs/blob/main/skills/spec-review/SKILL.md),
+  and where your `feature-specs` clone is.

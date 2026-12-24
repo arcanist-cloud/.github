@@ -1,0 +1,26 @@
+name: PR description
+# Reusable: is the pull request's description filled in (the Tests and Checks table and both review verdicts,
+# .github/actions/pr-description)? Each repo calls it from a workflow of its own, the same few lines everywhere:
+#
+#   name: PR description
+#   on:
+#     pull_request:
+#       types: [opened, edited, synchronize, reopened, ready_for_review]
+#   jobs:
+#     filled-in:
+#       uses: arcanist-cloud/.github/.github/workflows/pr-description.yml@main
+#
+# `edited` runs it again when someone fills in the description, so the result follows the text. A draft is skipped
+# (it's still being written), and so is a bot's pull request (Dependabot's has no table). GitHub Free can't make it
+# required, so like every check here: merge on green (REVIEWS.md).
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  filled-in:
+    name: PR description is filled in
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.user.type != 'Bot' }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - uses: arcanist-cloud/.github/.github/actions/pr-description@main
