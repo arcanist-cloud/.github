@@ -9,7 +9,8 @@ Before a PR in any Arcanist repo is ready, its author's AI agent runs two review
 | `spec-review` | The change against the [feature specs](https://github.com/arcanist-cloud/feature-specs) and, in web and mobile, the app's feature map. In a backend, also that every API name the branch makes old is [marked as old](DEPLOYS.md#marking-an-old-api-name). | `spec-review 3f2a1c0: Specs: in sync.` In a backend: `spec-review 3f2a1c0: Specs: in sync. Old API names: none.` |
 
 Run both on the same range: `origin/<default branch>...HEAD` (`dev` for arcanist-fullstack, `main` for the rest).
-Fix every Must fix. A `Specs: needs update` verdict means the spec PR in feature-specs merges first.
+Fix every Must fix. Give each Should fix you skip a one-line reason in the Review section, and run the review again
+on the new commit after a non-trivial fix. A `Specs: needs update` verdict means the spec PR in feature-specs merges first.
 `Old API names: not marked` means the branch marks them before its PR opens.
 
 **Merge on green.** Every PR also runs "PR description is filled in": it's red while a row of the Tests and Checks
@@ -31,7 +32,7 @@ mkdir -p ~/.claude/skills
 claude plugin marketplace add DietrichGebert/ponytail
 claude plugin install ponytail@ponytail
 curl -fsSL https://raw.githubusercontent.com/arcanist-cloud/.github/main/AGENT_RULES.md -o ~/.claude/arcanist-rules.md
-grep -qsxF '@~/.claude/arcanist-rules.md' ~/.claude/CLAUDE.md || echo '@~/.claude/arcanist-rules.md' >> ~/.claude/CLAUDE.md
+grep -qsxF '@~/.claude/arcanist-rules.md' ~/.claude/CLAUDE.md || printf '\n%s\n' '@~/.claude/arcanist-rules.md' >> ~/.claude/CLAUDE.md
 ```
 
 Windows (PowerShell; the junction needs no admin rights):
@@ -43,7 +44,7 @@ if (-not (Test-Path "$HOME\.claude\skills\spec-review")) { cmd /c mklink /J "$HO
 claude plugin marketplace add DietrichGebert/ponytail
 claude plugin install ponytail@ponytail
 Invoke-WebRequest https://raw.githubusercontent.com/arcanist-cloud/.github/main/AGENT_RULES.md -OutFile "$HOME\.claude\arcanist-rules.md"
-if (-not (Select-String -Quiet -SimpleMatch '@~/.claude/arcanist-rules.md' "$HOME\.claude\CLAUDE.md" -ErrorAction SilentlyContinue)) { Add-Content -Encoding utf8 "$HOME\.claude\CLAUDE.md" '@~/.claude/arcanist-rules.md' }
+if (-not (Select-String -Quiet -SimpleMatch '@~/.claude/arcanist-rules.md' "$HOME\.claude\CLAUDE.md" -ErrorAction SilentlyContinue)) { Add-Content -Encoding utf8 "$HOME\.claude\CLAUDE.md" "`n@~/.claude/arcanist-rules.md" }
 ```
 
 What it does:
@@ -57,6 +58,9 @@ What it does:
   `~/.claude/CLAUDE.md` with one `@` line. That's what makes your agent run both reviews, fill in the template (which
   `gh pr create --body-file` skips) and merge on green. If your `~/.claude/CLAUDE.md` still has the older one-line rule
   from this page ("Before opening a PR in an arcanist-cloud repo, …"), delete it: the import replaces it.
+- **What it changes on your computer:** each run replaces `~/.claude/arcanist-rules.md` with the latest copy, so keep
+  your own rules out of it. Your `~/.claude/CLAUDE.md` gets the `@` line added once, after an empty line (in case the
+  file doesn't end with a newline), and nothing else in it changes.
 
 Then run `/ponytail:ponytail-review` and `/spec-review` on the branch.
 
