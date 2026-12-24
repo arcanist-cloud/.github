@@ -1,0 +1,17 @@
+name: PR description is filled in
+# Fails a pull request whose description has the PR template's Tests and Checks table unfilled (a row still "In this
+# PR, …", marked ❌ or not marked) or no ponytail-review and spec-review verdict lines (REVIEWS.md). Every repo runs it
+# through the reusable workflow .github/workflows/pr-description.yml, which also says when. Reads only the pull
+# request's description: no checkout, no token. Tests: test.sh.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        DESCRIPTION: ${{ github.event.pull_request.body }}
+      run: |
+        printf '%s' "$DESCRIPTION" > "$RUNNER_TEMP/pr-description.md"
+        python "$GITHUB_ACTION_PATH/check.py" "$RUNNER_TEMP/pr-description.md"

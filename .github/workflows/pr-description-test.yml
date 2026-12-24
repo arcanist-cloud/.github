@@ -1,0 +1,16 @@
+name: PR description test
+on:
+  pull_request:
+    paths: [.github/actions/pr-description/**, .github/workflows/pr-description-test.yml, PULL_REQUEST_TEMPLATE.md]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest # never self-hosted: this repo is public, so anyone can open a pull request
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: bash .github/actions/pr-description/test.sh
