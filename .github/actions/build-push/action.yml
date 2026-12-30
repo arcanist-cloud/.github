@@ -1,0 +1,90 @@
+name: Build and push helpers
+description: Tag bump, registry tag list, and Zot login used by build-push.yml
+# Small steps the reusable workflow calls so the same scripts can be tested on a pull request.
+# The workflow itself lives at .github/workflows/build-push.yml.
+inputs:
+  step:
+    description: next-tag, image-tags, zot-login, or check-inputs
+    required: true
+  image:
+    description: Image name in each registry
+    required: false
+    default: ""
+  tag:
+    description: Version tag already created (image-tags only)
+    required: false
+    default: ""
+  image_suffixes:
+    description: Extra tag suffixes, comma- or newline-separated
+    required: false
+    default: ""
+  push_ecr:
+    description: Include Amazon ECR tags
+    required: false
+    default: "true"
+  push_zot:
+    description: Include Zot tags
+    required: false
+    default: "true"
+  zot_username:
+    description: Username for registry.arcanist.xyz
+    required: false
+    default: ci
+  zot_ssm_parameter:
+    description: SSM SecureString that holds the Zot push password
+    required: false
+    default: /k3s/zot/ci-password
+outputs:
+  tag:
+    description: The X.Y.Z tag that was created
+    value: ${{ steps.next-tag.outputs.tag }}
+  tags:
+    description: Fully qualified image tags, one per line
+    value: ${{ steps.image-tags.outputs.tags }}
+runs:
+  using: composite
+  steps:
+    - id: check-step
+      shell: bash
+      env:
+        STEP: ${{ inputs.step }}
+      run: bash "$GITHUB_ACTION_PATH/check-step.sh"
+    - id: check-inputs
+      if: inputs.step == 'check-inputs'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        PUSH_ECR: ${{ inputs.push_ecr }}
+        PUSH_ZOT: ${{ inputs.push_zot }}
+      run: bash "$GITHUB_ACTION_PATH/check-inputs.sh"
+    - id: zot-login
+      if: inputs.step == 'zot-login'
+      shell: bash
+      env:
+        PUSH_ZOT: ${{ inputs.push_zot }}
+        ZOT_USERNAME: ${{ inputs.zot_username }}
+        ZOT_SSM_PARAMETER: ${{ inputs.zot_ssm_parameter }}
+      run: bash "$GITHUB_ACTION_PATH/zot-login.sh"
+    - id: next-tag
+      if: inputs.step == 'next-tag'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ env.GH_TOKEN }}
+      run: bash "$GITHUB_ACTION_PATH/next-tag.sh"
+    - id: image-tags
+      if: inputs.step == 'image-tags'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        TAG: ${{ inputs.tag }}
+        IMAGE_SUFFIXES: ${{ inputs.image_suffixes }}
+        PUSH_ECR: ${{ inputs.push_ecr }}
+        PUSH_ZOT: ${{ inputs.push_zot }}
+      run: |
+        tags=$(bash "$GITHUB_ACTION_PATH/image-tags.sh")
+        {
+          echo "tags<<EOF"
+          echo "$tags"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+        echo "$tags"
