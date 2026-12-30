@@ -1,0 +1,187 @@
+name: Build and push
+# Reusable: build a backend's container image once and push that same build to Amazon ECR (today's
+# registry) and to the Zot registry at registry.arcanist.xyz. One buildx build with several tags, so
+# both registries get the same digest. The version tag is the same patch bump the backends already
+# use, so prod promotion keeps reading X.Y.Z.
+#
+# Call from a backend repo (after this file is on main):
+#
+#   jobs:
+#     build:
+#       needs: [test]
+#       permissions:
+#         id-token: write
+#         contents: read
+#       uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
+#       secrets: inherit
+#
+# secrets: inherit passes the org secrets ZOT_CI_USERNAME and ZOT_CI_PASSWORD. The deploy job stays
+# in the caller: it still writes .image.tag in helm-charts from this workflow's tag output.
+# Docs: README.md. Tests: .github/actions/build-push/test.sh.
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image name in each registry. Empty means the calling repository's name.
+        required: false
+        type: string
+        default: ""
+      dockerfile:
+        description: Path to the Dockerfile, relative to the repository root.
+        required: false
+        type: string
+        default: Dockerfile
+      context:
+        description: Docker build context.
+        required: false
+        type: string
+        default: .
+      platforms:
+        description: Platforms for the multi-arch build.
+        required: false
+        type: string
+        default: linux/amd64,linux/arm64
+      build_args:
+        description: Docker build args, one KEY=VALUE per line.
+        required: false
+        type: string
+        default: ""
+      target:
+        description: Dockerfile target. Empty means the last stage.
+        required: false
+        type: string
+        default: ""
+      image_suffixes:
+        description: Extra tags of this same image, as suffixes on the version (comma- or newline-separated). A different Dockerfile target, such as arcanist-internal's claude-writer, stays a second job in the caller.
+        required: false
+        type: string
+        default: ""
+      push_zot:
+        description: Push to registry.arcanist.xyz.
+        required: false
+        type: boolean
+        default: true
+      push_ecr:
+        description: Push to Amazon ECR.
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      ZOT_CI_USERNAME:
+        description: Username for registry.arcanist.xyz. Required when push_zot is true.
+        required: false
+      ZOT_CI_PASSWORD:
+        description: Password for registry.arcanist.xyz. Required when push_zot is true.
+        required: false
+    outputs:
+      tag:
+        description: The X.Y.Z tag that was built.
+        value: ${{ jobs.build.outputs.tag }}
+      image_tag:
+        description: Same as tag. Callers whose deploy job already reads image_tag can keep that name.
+        value: ${{ jobs.build.outputs.image_tag }}
+permissions:
+  id-token: write # GitHub App token and the ECR OIDC role
+  contents: read # checkout; the version tag is created with the CI App token
+jobs:
+  build:
+    runs-on: [self-hosted, Linux, X64]
+    # Two-platform builds on these runners took 9-28 min (chat, Dec 2026). Pushing the same layers to
+    # a second registry needs more room than a single ECR push; Zot itself allows 600s per large layer.
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.create-tag.outputs.tag }}
+      image_tag: ${{ steps.create-tag.outputs.tag }}
+    env:
+      AWS_REGION: us-east-1
+      IMAGE: ${{ inputs.image != '' && inputs.image || github.event.repository.name }}
+    steps:
+      - name: Reclaim the workspace from root-owned files
+        # Docker actions run as root and leave root-owned files in the workspace, which the self-hosted
+        # runners keep for the next job. This job runs as the runner's own user and can't change them,
+        # so give them back first. A job that was killed mid-run never reached its own hand-back step.
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
+      - name: Checkout repo
+        uses: actions/checkout@v4
+      - name: Check inputs
+        uses: arcanist-cloud/.github/.github/actions/build-push@main
+        with:
+          step: check-inputs
+          image: ${{ env.IMAGE }}
+          push_ecr: ${{ inputs.push_ecr }}
+          push_zot: ${{ inputs.push_zot }}
+      - name: Check Zot credentials
+        if: inputs.push_zot
+        uses: arcanist-cloud/.github/.github/actions/build-push@main
+        with:
+          step: require-zot
+          push_zot: ${{ inputs.push_zot }}
+        env:
+          ZOT_CI_USERNAME: ${{ secrets.ZOT_CI_USERNAME }}
+          ZOT_CI_PASSWORD: ${{ secrets.ZOT_CI_PASSWORD }}
+      - name: Token for the version tag
+        # The "Arcanist CI" GitHub App, from main only (arcanist-cloud/.github, G3 P4)
+        id: app
+        uses: arcanist-cloud/.github/.github/actions/github-app-token@main
+        with:
+          app: ci
+          repositories: ${{ github.event.repository.name }}
+      - name: Configure AWS credentials
+        if: inputs.push_ecr
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ecr-20221105044235743700000001
+          role-session-name: github-actions-${{ github.event.repository.name }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Login to Amazon ECR
+        if: inputs.push_ecr
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Login to Zot
+        if: inputs.push_zot
+        uses: docker/login-action@v3
+        with:
+          registry: registry.arcanist.xyz
+          username: ${{ secrets.ZOT_CI_USERNAME }}
+          password: ${{ secrets.ZOT_CI_PASSWORD }}
+      - name: Bump Version and Push Tag
+        id: create-tag
+        uses: arcanist-cloud/.github/.github/actions/build-push@main
+        with:
+          step: next-tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+      - name: Collect image tags
+        id: image-tags
+        uses: arcanist-cloud/.github/.github/actions/build-push@main
+        with:
+          step: image-tags
+          image: ${{ env.IMAGE }}
+          tag: ${{ steps.create-tag.outputs.tag }}
+          image_suffixes: ${{ inputs.image_suffixes }}
+          push_ecr: ${{ inputs.push_ecr }}
+          push_zot: ${{ inputs.push_zot }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          target: ${{ inputs.target }}
+          platforms: ${{ inputs.platforms }}
+          build-args: ${{ inputs.build_args }}
+          push: true
+          tags: ${{ steps.image-tags.outputs.tags }}
+          # Provenance attestations can give each registry a different digest. This build is pushed
+          # once, with every tag, so both registries keep the same digest.
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Hand the files back to the runner's user
+        if: always()
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w

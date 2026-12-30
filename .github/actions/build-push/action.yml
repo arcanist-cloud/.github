@@ -1,0 +1,77 @@
+name: Build and push helpers
+description: Tag bump, registry tag list, and Zot secret check used by build-push.yml
+# Small steps the reusable workflow calls so the same scripts can be tested on a pull request.
+# The workflow itself lives at .github/workflows/build-push.yml.
+inputs:
+  step:
+    description: next-tag, image-tags, require-zot, or check-inputs
+    required: true
+  image:
+    description: Image name in each registry
+    required: false
+    default: ""
+  tag:
+    description: Version tag already created (image-tags only)
+    required: false
+    default: ""
+  image_suffixes:
+    description: Extra tag suffixes, comma- or newline-separated
+    required: false
+    default: ""
+  push_ecr:
+    description: Include Amazon ECR tags
+    required: false
+    default: "true"
+  push_zot:
+    description: Include Zot tags
+    required: false
+    default: "true"
+outputs:
+  tag:
+    description: The X.Y.Z tag that was created
+    value: ${{ steps.next-tag.outputs.tag }}
+  tags:
+    description: Fully qualified image tags, one per line
+    value: ${{ steps.image-tags.outputs.tags }}
+runs:
+  using: composite
+  steps:
+    - id: check-inputs
+      if: inputs.step == 'check-inputs'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        PUSH_ECR: ${{ inputs.push_ecr }}
+        PUSH_ZOT: ${{ inputs.push_zot }}
+      run: bash "$GITHUB_ACTION_PATH/check-inputs.sh"
+    - id: require-zot
+      if: inputs.step == 'require-zot'
+      shell: bash
+      env:
+        PUSH_ZOT: ${{ inputs.push_zot }}
+        ZOT_CI_USERNAME: ${{ env.ZOT_CI_USERNAME }}
+        ZOT_CI_PASSWORD: ${{ env.ZOT_CI_PASSWORD }}
+      run: bash "$GITHUB_ACTION_PATH/require-zot.sh"
+    - id: next-tag
+      if: inputs.step == 'next-tag'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ env.GH_TOKEN }}
+      run: bash "$GITHUB_ACTION_PATH/next-tag.sh"
+    - id: image-tags
+      if: inputs.step == 'image-tags'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        TAG: ${{ inputs.tag }}
+        IMAGE_SUFFIXES: ${{ inputs.image_suffixes }}
+        PUSH_ECR: ${{ inputs.push_ecr }}
+        PUSH_ZOT: ${{ inputs.push_zot }}
+      run: |
+        tags=$(bash "$GITHUB_ACTION_PATH/image-tags.sh")
+        {
+          echo "tags<<EOF"
+          echo "$tags"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+        echo "$tags"
