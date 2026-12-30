@@ -3,13 +3,13 @@
 # step and the action looks green.
 #
 # Env:
-#   STEP  check-inputs, require-zot, next-tag, or image-tags
+#   STEP  check-inputs, zot-login, next-tag, or image-tags
 set -euo pipefail
 
 case "${STEP:-}" in
-  check-inputs|require-zot|next-tag|image-tags) ;;
+  check-inputs|zot-login|next-tag|image-tags) ;;
   *)
-    echo "::error::step must be check-inputs, require-zot, next-tag, or image-tags, not '${STEP:-}'"
+    echo "::error::step must be check-inputs, zot-login, next-tag, or image-tags, not '${STEP:-}'"
     exit 1
     ;;
 esac

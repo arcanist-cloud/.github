@@ -1,10 +1,10 @@
 name: Build and push helpers
-description: Tag bump, registry tag list, and Zot secret check used by build-push.yml
+description: Tag bump, registry tag list, and Zot login used by build-push.yml
 # Small steps the reusable workflow calls so the same scripts can be tested on a pull request.
 # The workflow itself lives at .github/workflows/build-push.yml.
 inputs:
   step:
-    description: next-tag, image-tags, require-zot, or check-inputs
+    description: next-tag, image-tags, zot-login, or check-inputs
     required: true
   image:
     description: Image name in each registry
@@ -26,6 +26,14 @@ inputs:
     description: Include Zot tags
     required: false
     default: "true"
+  zot_username:
+    description: Username for registry.arcanist.xyz
+    required: false
+    default: ci
+  zot_ssm_parameter:
+    description: SSM SecureString that holds the Zot push password
+    required: false
+    default: /k3s/zot/ci-password
 outputs:
   tag:
     description: The X.Y.Z tag that was created
@@ -49,14 +57,14 @@ runs:
         PUSH_ECR: ${{ inputs.push_ecr }}
         PUSH_ZOT: ${{ inputs.push_zot }}
       run: bash "$GITHUB_ACTION_PATH/check-inputs.sh"
-    - id: require-zot
-      if: inputs.step == 'require-zot'
+    - id: zot-login
+      if: inputs.step == 'zot-login'
       shell: bash
       env:
         PUSH_ZOT: ${{ inputs.push_zot }}
-        ZOT_CI_USERNAME: ${{ env.ZOT_CI_USERNAME }}
-        ZOT_CI_PASSWORD: ${{ env.ZOT_CI_PASSWORD }}
-      run: bash "$GITHUB_ACTION_PATH/require-zot.sh"
+        ZOT_USERNAME: ${{ inputs.zot_username }}
+        ZOT_SSM_PARAMETER: ${{ inputs.zot_ssm_parameter }}
+      run: bash "$GITHUB_ACTION_PATH/zot-login.sh"
     - id: next-tag
       if: inputs.step == 'next-tag'
       shell: bash

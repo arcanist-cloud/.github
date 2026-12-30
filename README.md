@@ -17,7 +17,7 @@ when the repository has no such tag. Prod promotion keeps reading those tags.
 The deploy job stays in the caller. It still writes `.image.tag` in
 [helm-charts](https://github.com/arcanist-cloud/helm-charts) from the `tag` output.
 
-### Caller permissions and secrets
+### Caller permissions
 
 The calling workflow needs:
 
@@ -27,15 +27,12 @@ permissions:
   contents: read  # checkout; the version tag is created with the CI App token
 ```
 
-Pass organisation secrets with `secrets: inherit`. These two must exist, and each backend
-repository must be allowed to read them:
-
-| Secret | Used for |
-|---|---|
-| `ZOT_CI_USERNAME` | HTTP basic auth user for `registry.arcanist.xyz` |
-| `ZOT_CI_PASSWORD` | HTTP basic auth password for `registry.arcanist.xyz` |
-
-If `push_zot` is true and either secret is empty, the job fails before it creates a version tag.
+Zot login does not use GitHub secrets. After the job assumes
+`arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ecr-20221105044235743700000001`
+in `us-east-1`, it reads the SecureString `/k3s/zot/ci-password` from SSM Parameter Store and
+logs in to `registry.arcanist.xyz` as user `ci`. That IAM role needs `ssm:GetParameter` on that
+one parameter; the grant is a separate change in
+[arcanist-cloud/infra](https://github.com/arcanist-cloud/infra).
 
 Zot serves HTTPS with a Let's Encrypt certificate and htpasswd basic auth. Large layers are
 accepted; the registry timeout is 600 seconds.
@@ -60,7 +57,6 @@ jobs:
   build:
     needs: [test]
     uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
-    secrets: inherit
   # keep the existing deploy job; it already reads needs.build.outputs.image_tag
 ```
 
@@ -80,6 +76,8 @@ deploy job that already reads `image_tag` does not need to change.
 | `image_suffixes` | empty | Extra tags of **this same image**, as suffixes on the version |
 | `push_zot` | `true` | Push to `registry.arcanist.xyz` |
 | `push_ecr` | `true` | Push to Amazon ECR |
+| `zot_username` | `ci` | Username for `registry.arcanist.xyz` |
+| `zot_ssm_parameter` | `/k3s/zot/ci-password` | SSM SecureString with the Zot push password |
 
 A repository that needs a non-default Dockerfile or build args:
 
@@ -87,7 +85,6 @@ A repository that needs a non-default Dockerfile or build args:
   build:
     needs: [test]
     uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
-    secrets: inherit
     with:
       dockerfile: docker/Dockerfile
       context: .

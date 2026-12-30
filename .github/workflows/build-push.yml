@@ -13,10 +13,10 @@ name: Build and push
 #         id-token: write
 #         contents: read
 #       uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
-#       secrets: inherit
 #
-# secrets: inherit passes the org secrets ZOT_CI_USERNAME and ZOT_CI_PASSWORD. The deploy job stays
-# in the caller: it still writes .image.tag in helm-charts from this workflow's tag output.
+# Zot's password is read from SSM with the same OIDC role that pushes to ECR. GitHub Free private
+# repos cannot use org secrets. The deploy job stays in the caller: it still writes .image.tag in
+# helm-charts from this workflow's tag output.
 # Docs: README.md. Tests: .github/actions/build-push/test.sh.
 on:
   workflow_call:
@@ -66,13 +66,16 @@ on:
         required: false
         type: boolean
         default: true
-    secrets:
-      ZOT_CI_USERNAME:
-        description: Username for registry.arcanist.xyz. Required when push_zot is true.
+      zot_username:
+        description: Username for registry.arcanist.xyz.
         required: false
-      ZOT_CI_PASSWORD:
-        description: Password for registry.arcanist.xyz. Required when push_zot is true.
+        type: string
+        default: ci
+      zot_ssm_parameter:
+        description: SSM SecureString that holds the Zot push password.
         required: false
+        type: string
+        default: /k3s/zot/ci-password
     outputs:
       tag:
         description: The X.Y.Z tag that was built.
@@ -111,15 +114,6 @@ jobs:
           image: ${{ env.IMAGE }}
           push_ecr: ${{ inputs.push_ecr }}
           push_zot: ${{ inputs.push_zot }}
-      - name: Check Zot credentials
-        if: inputs.push_zot
-        uses: arcanist-cloud/.github/.github/actions/build-push@main
-        with:
-          step: require-zot
-          push_zot: ${{ inputs.push_zot }}
-        env:
-          ZOT_CI_USERNAME: ${{ secrets.ZOT_CI_USERNAME }}
-          ZOT_CI_PASSWORD: ${{ secrets.ZOT_CI_PASSWORD }}
       - name: Token for the version tag
         # The "Arcanist CI" GitHub App, from main only (arcanist-cloud/.github, G3 P4)
         id: app
@@ -128,7 +122,8 @@ jobs:
           app: ci
           repositories: ${{ github.event.repository.name }}
       - name: Configure AWS credentials
-        if: inputs.push_ecr
+        # Same OIDC role as today's ECR push. Needed for ECR, and for the SSM read that logs in to Zot.
+        if: inputs.push_ecr || inputs.push_zot
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::870219731426:role/arcanist-iam-githubactions-ecr-20221105044235743700000001
@@ -140,11 +135,12 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
       - name: Login to Zot
         if: inputs.push_zot
-        uses: docker/login-action@v3
+        uses: arcanist-cloud/.github/.github/actions/build-push@main
         with:
-          registry: registry.arcanist.xyz
-          username: ${{ secrets.ZOT_CI_USERNAME }}
-          password: ${{ secrets.ZOT_CI_PASSWORD }}
+          step: zot-login
+          push_zot: ${{ inputs.push_zot }}
+          zot_username: ${{ inputs.zot_username }}
+          zot_ssm_parameter: ${{ inputs.zot_ssm_parameter }}
       - name: Bump Version and Push Tag
         id: create-tag
         uses: arcanist-cloud/.github/.github/actions/build-push@main

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for the tag bump, dual-registry tag list, input checks, and missing Zot secrets.
+# Unit tests for the tag bump, dual-registry tag list, input checks, and Zot login from SSM.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 failed=0
@@ -85,7 +85,7 @@ else
 fi
 
 # Unknown helper step must fail: a typo would otherwise skip every step and look green.
-if STEP=check-inputs bash "$here/check-step.sh" && STEP=next-tag bash "$here/check-step.sh"; then
+if STEP=check-inputs bash "$here/check-step.sh" && STEP=zot-login bash "$here/check-step.sh" && STEP=next-tag bash "$here/check-step.sh"; then
   pass "known helper steps"
 else
   fail "known helper steps" "rejected a real step"
@@ -115,40 +115,107 @@ else
   grep -q "both false" "$work/out" && pass "both push flags false fails" || fail "both push flags message" "$(cat "$work/out")"
 fi
 
-# --- require-zot.sh ---
-if PUSH_ZOT=false bash "$here/require-zot.sh"; then
-  pass "Zot off skips the secret check"
+# --- zot-login.sh ---
+# Mock aws and docker so the test never talks to SSM or a registry.
+mockbin="$work/bin"
+mkdir -p "$mockbin"
+cat > "$mockbin/aws" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" > "$MOCK_AWS_ARGS"
+if [ "${MOCK_AWS_FAIL:-}" = 1 ]; then
+  echo "An error occurred (AccessDeniedException)" >&2
+  exit 1
+fi
+printf '%s\n' "${MOCK_AWS_PASSWORD-ssm-secret-value}"
+EOF
+cat > "$mockbin/docker" <<'EOF'
+#!/bin/sh
+if [ "$1" = login ]; then
+  printf '%s\n' "$*" > "$MOCK_DOCKER_ARGS"
+  /bin/cat > "$MOCK_DOCKER_STDIN"
+  exit 0
+fi
+if [ "$1" = run ]; then
+  printf '%s\n' "$*" > "$MOCK_DOCKER_RUN_ARGS"
+  if [ "${MOCK_AWS_FAIL:-}" = 1 ]; then
+    echo "An error occurred (AccessDeniedException)" >&2
+    exit 1
+  fi
+  printf '%s\n' "${MOCK_AWS_PASSWORD-ssm-secret-value}"
+  exit 0
+fi
+echo "unexpected docker $*" >&2
+exit 1
+EOF
+chmod +x "$mockbin/aws" "$mockbin/docker"
+
+if PUSH_ZOT=false PATH="$mockbin:$PATH" bash "$here/zot-login.sh"; then
+  pass "Zot off skips SSM and login"
 else
-  fail "Zot off skips the secret check" "exited non-zero"
+  fail "Zot off skips SSM and login" "exited non-zero"
 fi
 
-if PUSH_ZOT=true ZOT_CI_USERNAME=ci ZOT_CI_PASSWORD=secret bash "$here/require-zot.sh"; then
-  pass "Zot on with both secrets"
+MOCK_AWS_ARGS="$work/aws.args" MOCK_DOCKER_ARGS="$work/docker.args" MOCK_DOCKER_STDIN="$work/docker.stdin" \
+  PATH="$mockbin:$PATH" PUSH_ZOT=true bash "$here/zot-login.sh" >"$work/out" 2>&1
+if grep -q -- "--name /k3s/zot/ci-password" "$work/aws.args" \
+  && grep -q -- "--with-decryption" "$work/aws.args" \
+  && grep -q "login registry.arcanist.xyz --username ci --password-stdin" "$work/docker.args" \
+  && [ "$(cat "$work/docker.stdin")" = "ssm-secret-value" ] \
+  && grep -q "::add-mask::ssm-secret-value" "$work/out" \
+  && ! grep -q "ssm-secret-value" "$work/docker.args"; then
+  pass "defaults read SSM, mask the password, and log in as ci on stdin"
 else
-  fail "Zot on with both secrets" "exited non-zero"
+  fail "default Zot login" "$(cat "$work/out") aws=$(cat "$work/aws.args") docker=$(cat "$work/docker.args") stdin=$(cat "$work/docker.stdin")"
 fi
 
-if PUSH_ZOT=true ZOT_CI_USERNAME= ZOT_CI_PASSWORD=secret bash "$here/require-zot.sh" >"$work/out" 2>&1; then
-  fail "missing username" "expected failure"
+MOCK_AWS_ARGS="$work/aws.args" MOCK_DOCKER_ARGS="$work/docker.args" MOCK_DOCKER_STDIN="$work/docker.stdin" \
+  PATH="$mockbin:$PATH" PUSH_ZOT=true ZOT_USERNAME=builder ZOT_SSM_PARAMETER=/k3s/zot/other \
+  bash "$here/zot-login.sh" >"$work/out" 2>&1
+if grep -q -- "--name /k3s/zot/other" "$work/aws.args" \
+  && grep -q "login registry.arcanist.xyz --username builder --password-stdin" "$work/docker.args"; then
+  pass "custom username and SSM parameter"
 else
-  grep -q "ZOT_CI_USERNAME" "$work/out" && grep -q "secrets: inherit" "$work/out" \
-    && pass "missing username names the secret and inherit" \
-    || fail "missing username message" "$(cat "$work/out")"
+  fail "custom username and SSM parameter" "$(cat "$work/out") aws=$(cat "$work/aws.args") docker=$(cat "$work/docker.args")"
 fi
 
-if PUSH_ZOT=true ZOT_CI_USERNAME=ci ZOT_CI_PASSWORD= bash "$here/require-zot.sh" >"$work/out" 2>&1; then
-  fail "missing password" "expected failure"
+# No aws on PATH: fall back to the AWS CLI container. PATH is only the mock dir so a real aws
+# or docker on the machine cannot hide the fallback.
+nobin="$work/nobin"
+mkdir -p "$nobin"
+cp "$mockbin/docker" "$nobin/docker"
+MOCK_DOCKER_RUN_ARGS="$work/docker.run" MOCK_DOCKER_ARGS="$work/docker.args" MOCK_DOCKER_STDIN="$work/docker.stdin" \
+  PATH="$nobin" PUSH_ZOT=true AWS_ACCESS_KEY_ID=AKIATEST AWS_SECRET_ACCESS_KEY=secret AWS_SESSION_TOKEN=token \
+  /bin/bash "$here/zot-login.sh" >"$work/out" 2>&1
+if grep -q "public.ecr.aws/aws-cli/aws-cli" "$work/docker.run" \
+  && grep -q -- "--with-decryption" "$work/docker.run" \
+  && grep -q -- "--name /k3s/zot/ci-password" "$work/docker.run" \
+  && [ "$(cat "$work/docker.stdin")" = "ssm-secret-value" ]; then
+  pass "missing aws CLI falls back to the AWS CLI container"
 else
-  grep -q "ZOT_CI_PASSWORD" "$work/out" && pass "missing password names the secret" \
-    || fail "missing password message" "$(cat "$work/out")"
+  fail "aws CLI fallback" "$(cat "$work/out") run=$(cat "$work/docker.run" 2>/dev/null) stdin=$(cat "$work/docker.stdin" 2>/dev/null)"
 fi
 
-if PUSH_ZOT=true bash "$here/require-zot.sh" >"$work/out" 2>&1; then
-  fail "both secrets missing" "expected failure"
+emptybin="$work/emptybin"
+mkdir -p "$emptybin"
+if PATH="$emptybin" PUSH_ZOT=true /bin/bash "$here/zot-login.sh" >"$work/out" 2>&1; then
+  fail "no aws and no docker" "expected failure"
 else
-  grep -q "ZOT_CI_USERNAME" "$work/out" && grep -q "ZOT_CI_PASSWORD" "$work/out" \
-    && pass "both secrets missing names both" \
-    || fail "both secrets missing message" "$(cat "$work/out")"
+  grep -q "Neither the AWS CLI nor Docker" "$work/out" && pass "no aws and no docker fails clearly" \
+    || fail "no aws and no docker message" "$(cat "$work/out")"
+fi
+
+if MOCK_AWS_FAIL=1 MOCK_AWS_ARGS="$work/aws.args" PATH="$mockbin:$PATH" PUSH_ZOT=true bash "$here/zot-login.sh" >"$work/out" 2>&1; then
+  fail "SSM access denied" "expected failure"
+else
+  grep -q "ssm:GetParameter" "$work/out" && pass "SSM failure names the missing IAM grant" \
+    || fail "SSM failure message" "$(cat "$work/out")"
+fi
+
+if MOCK_AWS_PASSWORD= MOCK_AWS_ARGS="$work/aws.args" PATH="$mockbin:$PATH" PUSH_ZOT=true bash "$here/zot-login.sh" >"$work/out" 2>&1; then
+  fail "empty SSM password" "expected failure"
+else
+  grep -q "is empty" "$work/out" && pass "empty SSM password fails" \
+    || fail "empty SSM password message" "$(cat "$work/out")"
 fi
 
 exit "$failed"
