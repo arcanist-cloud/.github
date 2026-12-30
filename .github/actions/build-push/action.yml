@@ -36,6 +36,11 @@ outputs:
 runs:
   using: composite
   steps:
+    - id: check-step
+      shell: bash
+      env:
+        STEP: ${{ inputs.step }}
+      run: bash "$GITHUB_ACTION_PATH/check-step.sh"
     - id: check-inputs
       if: inputs.step == 'check-inputs'
       shell: bash

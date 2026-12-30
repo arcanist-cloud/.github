@@ -84,6 +84,18 @@ else
   grep -q "both false" "$work/out" && pass "both registries off fails" || fail "both registries off message" "$(cat "$work/out")"
 fi
 
+# Unknown helper step must fail: a typo would otherwise skip every step and look green.
+if STEP=check-inputs bash "$here/check-step.sh" && STEP=next-tag bash "$here/check-step.sh"; then
+  pass "known helper steps"
+else
+  fail "known helper steps" "rejected a real step"
+fi
+if STEP=bump-tag bash "$here/check-step.sh" >"$work/out" 2>&1; then
+  fail "unknown helper step" "accepted bump-tag"
+else
+  grep -q "step must be" "$work/out" && pass "unknown helper step fails" || fail "unknown helper step message" "$(cat "$work/out")"
+fi
+
 # --- check-inputs.sh ---
 if IMAGE=api PUSH_ECR=true PUSH_ZOT=true bash "$here/check-inputs.sh"; then
   pass "check-inputs accepts a normal call"

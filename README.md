@@ -61,12 +61,7 @@ jobs:
     needs: [test]
     uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
     secrets: inherit
-  deploy:
-    needs: [build]
-    runs-on: [self-hosted, Linux, X64]
-    steps:
-      # unchanged: bump helm-charts/<app>/values-dev.yaml from the tag this workflow built
-      - run: echo "deploy ${{ needs.build.outputs.image_tag }}"
+  # keep the existing deploy job; it already reads needs.build.outputs.image_tag
 ```
 
 `needs.build.outputs.tag` and `needs.build.outputs.image_tag` are the same `X.Y.Z` value, so a
