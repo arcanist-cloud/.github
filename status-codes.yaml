@@ -198,7 +198,7 @@ sockets:
     means: refused for good (not a member, no access, the channel was deleted, or api's 403 word)
     action: stop
   - close: 1013
-    means: api couldn't check the token or the access
+    means: api couldn't check the token or the access, or the person sent too many requests this minute
     action: reconnect
   - close: other
     means: anything else (1001 a restart, 1006 a dropped connection, 1011 our fault)

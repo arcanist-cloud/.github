@@ -161,7 +161,7 @@ The first row that matches wins.
 |---|---|---|---|
 | 1008 | `Authentication required` | the token is missing or expired | `refresh-then-reconnect` |
 | 1008 | any | refused for good (not a member, no access, the channel was deleted, or api's 403 word) | `stop` |
-| 1013 | any | api couldn't check the token or the access | `reconnect` |
+| 1013 | any | api couldn't check the token or the access, or the person sent too many requests this minute | `reconnect` |
 | other | any | anything else (1001 a restart, 1006 a dropped connection, 1011 our fault) | `reconnect` |
 <!-- /status-codes.yaml -->
 
