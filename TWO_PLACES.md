@@ -41,7 +41,11 @@ one press of a button, or saves something another service answered.
 6. **Say what really happened.** 503 only when nothing was done; 502 when it may have been
    ([STATUS_CODES.md](STATUS_CODES.md)). Never "nothing was listed" when you don't know.
 
-Steps whose loss hurts nobody, such as sending a notification, may simply be tried once. Say so in a comment.
+**Notifications** have this built in. In api, call `NotificationSender.send_to` in the same transaction as what it tells
+of. The notification is then saved with it, sent right after, and tried again for a day if that fails.
+
+Steps whose loss hurts nobody may simply be tried once. Say so in a comment.
+*Example:* chat tries the push for a direct message once, because the message itself is waiting in the chat.
 
 ## The test to write
 
