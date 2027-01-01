@@ -1,0 +1,85 @@
+name: Deploy image tag to helm-charts
+# Reusable: after a backend build, write that build's X.Y.Z tag into
+# helm-charts only when it is newer than the tag already on latest main.
+# A slower older build skips with a log line and exits successfully, so it
+# cannot roll dev back (api 1.0.245 overwrote 1.0.246 on 2027-01-01).
+#
+# Call from a backend repo (after this file is on main):
+#
+#   deploy:
+#     needs: [build]
+#     permissions:
+#       id-token: write
+#       contents: read
+#     uses: arcanist-cloud/.github/.github/workflows/deploy-helm-charts.yml@main
+#     with:
+#       tag: ${{ needs.build.outputs.tag }}
+#
+# Tests: .github/actions/deploy-helm-charts/test.sh
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The X.Y.Z tag that was built.
+        required: true
+        type: string
+      app:
+        description: Chart folder in helm-charts. Empty means the calling repository's name.
+        required: false
+        type: string
+        default: ""
+      values_file:
+        description: Values file inside helm-charts/<app>/. Most apps use values-dev.yaml; solana-metrics uses values.yaml.
+        required: false
+        type: string
+        default: values-dev.yaml
+      environment:
+        description: Deploy environment name, used only for the concurrency group.
+        required: false
+        type: string
+        default: dev
+permissions:
+  id-token: write # GitHub App token that can push helm-charts
+  contents: read
+# One deploy at a time per app and environment. cancel-in-progress stays false
+# so a newer build waits instead of cancelling a write that is already running.
+concurrency:
+  group: helm-charts-${{ inputs.app != '' && inputs.app || github.event.repository.name }}-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    env:
+      APP: ${{ inputs.app != '' && inputs.app || github.event.repository.name }}
+    steps:
+      - name: Reclaim the workspace from root-owned files
+        # Docker actions run as root and leave root-owned files in the workspace, which the self-hosted
+        # runners keep for the next job. This job runs as the runner's own user and can't change them,
+        # so give them back first. A job that was killed mid-run never reached its own hand-back step.
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
+      - name: Token for helm-charts
+        id: app
+        uses: arcanist-cloud/.github/.github/actions/github-app-token@main
+        with:
+          app: ci
+          repositories: helm-charts
+      - name: Checkout Helm charts
+        # not `git clone`: self-hosted runners keep files between jobs, and checkout cleans up
+        uses: actions/checkout@v4
+        with:
+          repository: arcanist-cloud/helm-charts
+          ref: main
+          path: helm-charts
+          token: ${{ steps.app.outputs.token }}
+      - name: Write image.tag only when it is newer
+        uses: arcanist-cloud/.github/.github/actions/deploy-helm-charts@main
+        with:
+          charts_dir: helm-charts
+          values_path: helm-charts/${{ env.APP }}/${{ inputs.values_file }}
+          tag: ${{ inputs.tag }}
+      - name: Hand the files back to the runner's user
+        if: always()
+        continue-on-error: true
+        run: docker run --rm -v "$GITHUB_WORKSPACE":/w alpine:3 chown -R "$(id -u):$(id -g)" /w
