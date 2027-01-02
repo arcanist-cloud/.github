@@ -1,0 +1,25 @@
+name: Deploy image tag to helm-charts
+description: Write image.tag in helm-charts only when the new tag is newer than latest main
+# Called by deploy-helm-charts.yml after that workflow has checked out helm-charts.
+# Tests: test.sh.
+inputs:
+  values_path:
+    description: Values file relative to the helm-charts checkout
+    required: true
+  tag:
+    description: X.Y.Z image tag this build produced
+    required: true
+  charts_dir:
+    description: Path of the helm-charts checkout
+    required: false
+    default: helm-charts
+runs:
+  using: composite
+  steps:
+    - name: Write image.tag only when it is newer
+      shell: bash
+      env:
+        HELM_CHARTS_DIR: ${{ inputs.charts_dir }}
+        VALUES_PATH: ${{ inputs.values_path }}
+        NEW_TAG: ${{ inputs.tag }}
+      run: bash "$GITHUB_ACTION_PATH/write-tag.sh"

@@ -14,8 +14,11 @@ and pushes that same build to both registries:
 The version tag is the existing patch bump: newest `X.Y.Z` tag plus one on the patch, or `1.0.0`
 when the repository has no such tag. Prod promotion keeps reading those tags.
 
-The deploy job stays in the caller. It still writes `.image.tag` in
-[helm-charts](https://github.com/arcanist-cloud/helm-charts) from the `tag` output.
+The deploy job can stay in the caller, or call
+[`.github/workflows/deploy-helm-charts.yml`](.github/workflows/deploy-helm-charts.yml).
+That workflow writes `.image.tag` in
+[helm-charts](https://github.com/arcanist-cloud/helm-charts) from the `tag` output
+only when the new tag is newer than the tag already on latest `main`.
 
 ### Caller permissions
 
@@ -57,11 +60,23 @@ jobs:
   build:
     needs: [test]
     uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
-  # keep the existing deploy job; it already reads needs.build.outputs.image_tag
+  deploy:
+    needs: [build]
+    permissions:
+      id-token: write
+      contents: read
+    uses: arcanist-cloud/.github/.github/workflows/deploy-helm-charts.yml@main
+    with:
+      tag: ${{ needs.build.outputs.tag }}
 ```
 
 `needs.build.outputs.tag` and `needs.build.outputs.image_tag` are the same `X.Y.Z` value, so a
-deploy job that already reads `image_tag` does not need to change.
+deploy job that already reads `image_tag` can pass that output instead.
+
+The deploy workflow writes `helm-charts/<app>/values-dev.yaml` only when that tag is
+newer than the tag already on helm-charts `main`. A slower older build logs that it
+skipped and exits successfully. `app` defaults to the calling repository name;
+`values_file` defaults to `values-dev.yaml` (`solana-metrics` uses `values.yaml`).
 
 ### Inputs
 

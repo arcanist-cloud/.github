@@ -15,8 +15,8 @@ name: Build and push
 #       uses: arcanist-cloud/.github/.github/workflows/build-push.yml@main
 #
 # Zot's password is read from SSM with the same OIDC role that pushes to ECR. GitHub Free private
-# repos cannot use org secrets. The deploy job stays in the caller: it still writes .image.tag in
-# helm-charts from this workflow's tag output.
+# repos cannot use org secrets. The deploy job writes .image.tag in helm-charts from this
+# workflow's tag output; deploy-helm-charts.yml does that write only when the tag is newer.
 # Docs: README.md. Tests: .github/actions/build-push/test.sh.
 on:
   workflow_call:
