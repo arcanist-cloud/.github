@@ -76,10 +76,12 @@ remote_tag() {
   git -C "$work/origin.git" show main:helm-charts/api/values-dev.yaml | awk '/^image:/{p=1} p && /^  tag:/{print $2; exit}'
 }
 
+# Like deploy-helm-charts.yml: started outside the checkout, with a relative path to it. An absolute path would
+# hide a path that's wrong once write-tag.sh is inside the checkout.
 run_write() {
   local tag=$1
-  HELM_CHARTS_DIR="$work/clone" VALUES_PATH=helm-charts/api/values-dev.yaml NEW_TAG="$tag" \
-    bash "$here/write-tag.sh"
+  (cd "$work" && HELM_CHARTS_DIR=clone VALUES_PATH=helm-charts/api/values-dev.yaml NEW_TAG="$tag" \
+    bash "$here/write-tag.sh")
 }
 
 init_remote "1.0.246"

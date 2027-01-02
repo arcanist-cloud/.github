@@ -33,7 +33,7 @@ tag_is_greater() {
 }
 
 read_current_tag() {
-  python3 "$here/image_tag.py" read "$charts_dir/$values_path"
+  python3 "$here/image_tag.py" read "$values_path"
 }
 
 skip_unless_greater() {
